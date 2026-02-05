@@ -3,7 +3,7 @@ import multer from "multer";
 import path from "path";
 import fs from "fs/promises";
 import { existsSync } from "fs";
-import type { OverlayFrame, Topic } from "@shared/schema";
+import type { OverlayFrame, Topic, SiteSettings } from "@shared/schema";
 
 const router = Router();
 
@@ -14,11 +14,37 @@ const DATA_DIR = path.join(process.cwd(), "data");
 const FRAMES_DIR = path.join(process.cwd(), "public", "frames");
 const FRAMES_DATA_FILE = path.join(DATA_DIR, "frames.json");
 const TOPICS_DATA_FILE = path.join(DATA_DIR, "topics.json");
+const SETTINGS_DATA_FILE = path.join(DATA_DIR, "settings.json");
 
 // Simple rate limiting for brute-force protection
 const loginAttempts = new Map<string, { count: number; lastAttempt: number }>();
 const MAX_ATTEMPTS = 5;
 const LOCKOUT_TIME = 60000; // 1 minute
+
+// Default site settings
+const DEFAULT_SETTINGS: SiteSettings = {
+  contact: {
+    email: "contact@photobooth.com",
+    phone: "0123 456 789",
+    address: "Việt Nam",
+  },
+  social: {
+    facebook: "https://facebook.com/photobooth",
+    tiktok: "https://tiktok.com/@photobooth",
+    instagram: "https://instagram.com/photobooth",
+    zalo: "",
+    telegram: "",
+    youtube: "",
+  },
+  about: {
+    title: "PhotoBooth Online",
+    description: "Ứng dụng chụp ảnh thẻ và photo strip trực tuyến miễn phí.",
+  },
+  footer: {
+    copyright: "© 2026 PhotoBooth Online. All rights reserved.",
+    slogan: "Chụp ảnh đẹp, chia sẻ khoảnh khắc",
+  },
+};
 
 // Default topics
 const DEFAULT_TOPICS: Topic[] = [
@@ -45,6 +71,9 @@ async function ensureDirectories() {
   }
   if (!existsSync(TOPICS_DATA_FILE)) {
     await fs.writeFile(TOPICS_DATA_FILE, JSON.stringify(DEFAULT_TOPICS, null, 2), "utf-8");
+  }
+  if (!existsSync(SETTINGS_DATA_FILE)) {
+    await fs.writeFile(SETTINGS_DATA_FILE, JSON.stringify(DEFAULT_SETTINGS, null, 2), "utf-8");
   }
 }
 ensureDirectories();
@@ -154,6 +183,54 @@ async function readTopics(): Promise<Topic[]> {
 async function writeTopics(topics: Topic[]): Promise<void> {
   await fs.writeFile(TOPICS_DATA_FILE, JSON.stringify(topics, null, 2), "utf-8");
 }
+
+// ============================================
+// Helper Functions - Settings
+// ============================================
+async function readSettings(): Promise<SiteSettings> {
+  try {
+    const data = await fs.readFile(SETTINGS_DATA_FILE, "utf-8");
+    return { ...DEFAULT_SETTINGS, ...JSON.parse(data) };
+  } catch {
+    return DEFAULT_SETTINGS;
+  }
+}
+
+async function writeSettings(settings: SiteSettings): Promise<void> {
+  await fs.writeFile(SETTINGS_DATA_FILE, JSON.stringify(settings, null, 2), "utf-8");
+}
+
+// ============================================
+// SETTINGS API - Public Routes
+// ============================================
+
+// GET /api/admin/settings - Get site settings (public)
+router.get("/settings", async (_req: Request, res: Response) => {
+  try {
+    const settings = await readSettings();
+    res.json(settings);
+  } catch (error) {
+    console.error("Error reading settings:", error);
+    res.status(500).json({ error: "Failed to read settings" });
+  }
+});
+
+// ============================================
+// SETTINGS API - Admin Routes
+// ============================================
+
+// PUT /api/admin/settings - Update site settings
+router.put("/settings", adminAuth, async (req: Request, res: Response) => {
+  try {
+    const currentSettings = await readSettings();
+    const updatedSettings = { ...currentSettings, ...req.body };
+    await writeSettings(updatedSettings);
+    res.json(updatedSettings);
+  } catch (error) {
+    console.error("Error updating settings:", error);
+    res.status(500).json({ error: "Failed to update settings" });
+  }
+});
 
 // ============================================
 // TOPIC API - Public Routes

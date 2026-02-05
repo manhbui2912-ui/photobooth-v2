@@ -1,0 +1,23 @@
+{
+  "contact": {
+    "email": "contact@photobooth.com",
+    "phone": "0123 456 789",
+    "address": "Việt Nam"
+  },
+  "social": {
+    "facebook": "https://facebook.com/photobooth",
+    "tiktok": "https://tiktok.com/@photobooth",
+    "instagram": "https://instagram.com/photobooth",
+    "zalo": "",
+    "telegram": "",
+    "youtube": ""
+  },
+  "about": {
+    "title": "PhotoBooth Online",
+    "description": "Ứng dụng chụp ảnh thẻ và photo strip trực tuyến miễn phí."
+  },
+  "footer": {
+    "copyright": "© 2026 PhotoBooth Online. All rights reserved.",
+    "slogan": "Chụp ảnh đẹp, chia sẻ khoảnh khắc"
+  }
+}

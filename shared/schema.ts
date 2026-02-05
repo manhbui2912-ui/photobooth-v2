@@ -54,6 +54,31 @@ export const basicFrames = [
   { id: "minimal", name: "Minimal", borderColor: "#f8f8f8", borderWidth: 6, type: "basic" as const },
 ] as const;
 
+// Site settings for admin management
+export interface SiteSettings {
+  contact: {
+    email: string;
+    phone: string;
+    address: string;
+  };
+  social: {
+    facebook: string;
+    tiktok: string;
+    instagram: string;
+    zalo: string;
+    telegram: string;
+    youtube: string;
+  };
+  about: {
+    title: string;
+    description: string;
+  };
+  footer: {
+    copyright: string;
+    slogan: string;
+  };
+}
+
 // Topic/Category types for organizing frames
 export interface Topic {
   id: string;

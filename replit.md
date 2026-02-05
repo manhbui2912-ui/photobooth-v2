@@ -82,7 +82,7 @@ Preferred communication style: Simple, everyday language.
 - **Route**: `/admin` - Standalone page without sidebar
 - **Authentication**: Key-based authentication using `ADMIN_KEY` environment variable
 - **Rate Limiting**: 5 failed attempts per minute lockout for brute-force protection
-- **Tabs**: Two management tabs - "Quản lý Frame" and "Quản lý Danh mục"
+- **Tabs**: Three management tabs - "Quản lý Frame", "Quản lý Danh mục", and "Cài đặt Website"
 - **Frame Management**: Full CRUD operations for custom overlay frames with layout and topic assignment
 - **Topic Management**: Create, edit, and delete topics/categories for organizing frames
 - **File Storage**: 
@@ -90,6 +90,8 @@ Preferred communication style: Simple, everyday language.
   - Frame metadata stored in `/data/frames.json`
   - Topic metadata stored in `/data/topics.json`
 - **Default Topics**: Cartoon, Basic, Amazing, University, IDOL, Event, K-Pop, Cute, Vintage, Custom
+- **Site Settings Management**: Edit contact info (email, phone, address), social media links (Facebook, TikTok, Instagram, Zalo, Telegram, YouTube), about page content, and footer text
+- **Settings Storage**: `/data/settings.json` with default values
 - **API Endpoints**:
   - `POST /api/admin/verify` - Verify admin key (rate-limited)
   - `GET /api/custom-frames` - List frames with optional ?layout and ?topic filters (public)
@@ -102,6 +104,8 @@ Preferred communication style: Simple, everyday language.
   - `POST /api/admin/topics` - Create new topic (requires x-admin-key header)
   - `PUT /api/admin/topics/:id` - Update topic
   - `DELETE /api/admin/topics/:id` - Delete topic (protected if frames use it)
+  - `GET /api/settings` - Get site settings (public)
+  - `PUT /api/admin/settings` - Update site settings (requires x-admin-key header)
 - **Upload Constraints**: PNG only, 10MB max file size
 
 ### User Frame Picker

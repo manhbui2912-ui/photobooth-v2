@@ -85,6 +85,24 @@ export async function registerRoutes(
     }
   });
 
+  // Get site settings (public endpoint)
+  app.get("/api/settings", async (_req, res) => {
+    try {
+      const fs = await import("fs/promises");
+      const path = await import("path");
+      const settingsFile = path.join(process.cwd(), "data", "settings.json");
+      const data = await fs.readFile(settingsFile, "utf-8");
+      res.json(JSON.parse(data));
+    } catch {
+      res.json({
+        contact: { email: "", phone: "", address: "" },
+        social: { facebook: "", tiktok: "", instagram: "", zalo: "", telegram: "", youtube: "" },
+        about: { title: "PhotoBooth Online", description: "" },
+        footer: { copyright: "", slogan: "" },
+      });
+    }
+  });
+
   // Get available layouts
   app.get("/api/layouts", (_req, res) => {
     res.json(layouts);

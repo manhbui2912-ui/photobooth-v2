@@ -1,5 +1,5 @@
 import { useState, useCallback, useEffect } from "react";
-import { Upload, Trash2, Edit, Save, X, Eye, Lock, LogOut, Plus, FolderOpen } from "lucide-react";
+import { Upload, Trash2, Edit, Save, X, Eye, Lock, LogOut, Plus, FolderOpen, Settings, Mail, Phone, MapPin, Globe } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -9,7 +9,8 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useToast } from "@/hooks/use-toast";
-import type { OverlayFrame, LayoutId, Topic } from "@shared/schema";
+import type { OverlayFrame, LayoutId, Topic, SiteSettings } from "@shared/schema";
+import { Textarea } from "@/components/ui/textarea";
 
 // ============================================
 // Types
@@ -254,6 +255,292 @@ function TopicManager({
         </div>
       </CardContent>
     </Card>
+  );
+}
+
+// ============================================
+// Settings Manager Component
+// ============================================
+function SettingsManager({ adminKey }: { adminKey: string }) {
+  const [settings, setSettings] = useState<SiteSettings | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const { toast } = useToast();
+
+  useEffect(() => {
+    fetchSettings();
+  }, []);
+
+  const fetchSettings = async () => {
+    try {
+      const res = await fetch("/api/admin/settings");
+      if (res.ok) {
+        setSettings(await res.json());
+      }
+    } catch (error) {
+      console.error("Error fetching settings:", error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleSave = async () => {
+    if (!settings) return;
+    
+    setSaving(true);
+    try {
+      const res = await fetch("/api/admin/settings", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json", "x-admin-key": adminKey },
+        body: JSON.stringify(settings),
+      });
+
+      if (res.ok) {
+        toast({ title: "Đã lưu cài đặt" });
+      } else {
+        toast({ title: "Lỗi", description: "Không thể lưu cài đặt", variant: "destructive" });
+      }
+    } catch {
+      toast({ title: "Lỗi", description: "Không thể lưu cài đặt", variant: "destructive" });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const updateContact = (field: string, value: string) => {
+    if (!settings) return;
+    setSettings({ ...settings, contact: { ...settings.contact, [field]: value } });
+  };
+
+  const updateSocial = (field: string, value: string) => {
+    if (!settings) return;
+    setSettings({ ...settings, social: { ...settings.social, [field]: value } });
+  };
+
+  const updateAbout = (field: string, value: string) => {
+    if (!settings) return;
+    setSettings({ ...settings, about: { ...settings.about, [field]: value } });
+  };
+
+  const updateFooter = (field: string, value: string) => {
+    if (!settings) return;
+    setSettings({ ...settings, footer: { ...settings.footer, [field]: value } });
+  };
+
+  if (loading) {
+    return (
+      <Card>
+        <CardContent className="py-12 text-center">
+          <p className="text-gray-500">Đang tải cài đặt...</p>
+        </CardContent>
+      </Card>
+    );
+  }
+
+  if (!settings) {
+    return (
+      <Card>
+        <CardContent className="py-12 text-center">
+          <p className="text-gray-500">Không thể tải cài đặt</p>
+        </CardContent>
+      </Card>
+    );
+  }
+
+  return (
+    <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      {/* Contact Settings */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Mail className="w-5 h-5" />
+            Thông tin liên hệ
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div>
+            <Label>Email liên hệ</Label>
+            <Input
+              value={settings.contact.email}
+              onChange={(e) => updateContact("email", e.target.value)}
+              placeholder="contact@example.com"
+              className="mt-1"
+              data-testid="input-contact-email"
+            />
+          </div>
+          <div>
+            <Label>Số điện thoại</Label>
+            <Input
+              value={settings.contact.phone}
+              onChange={(e) => updateContact("phone", e.target.value)}
+              placeholder="0123 456 789"
+              className="mt-1"
+              data-testid="input-contact-phone"
+            />
+          </div>
+          <div>
+            <Label>Địa chỉ</Label>
+            <Input
+              value={settings.contact.address}
+              onChange={(e) => updateContact("address", e.target.value)}
+              placeholder="Việt Nam"
+              className="mt-1"
+              data-testid="input-contact-address"
+            />
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Social Media Settings */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Globe className="w-5 h-5" />
+            Mạng xã hội
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div>
+            <Label>Facebook</Label>
+            <Input
+              value={settings.social.facebook}
+              onChange={(e) => updateSocial("facebook", e.target.value)}
+              placeholder="https://facebook.com/..."
+              className="mt-1"
+              data-testid="input-social-facebook"
+            />
+          </div>
+          <div>
+            <Label>TikTok</Label>
+            <Input
+              value={settings.social.tiktok}
+              onChange={(e) => updateSocial("tiktok", e.target.value)}
+              placeholder="https://tiktok.com/@..."
+              className="mt-1"
+              data-testid="input-social-tiktok"
+            />
+          </div>
+          <div>
+            <Label>Instagram</Label>
+            <Input
+              value={settings.social.instagram}
+              onChange={(e) => updateSocial("instagram", e.target.value)}
+              placeholder="https://instagram.com/..."
+              className="mt-1"
+              data-testid="input-social-instagram"
+            />
+          </div>
+          <div>
+            <Label>Zalo</Label>
+            <Input
+              value={settings.social.zalo}
+              onChange={(e) => updateSocial("zalo", e.target.value)}
+              placeholder="https://zalo.me/..."
+              className="mt-1"
+              data-testid="input-social-zalo"
+            />
+          </div>
+          <div>
+            <Label>Telegram</Label>
+            <Input
+              value={settings.social.telegram}
+              onChange={(e) => updateSocial("telegram", e.target.value)}
+              placeholder="https://t.me/..."
+              className="mt-1"
+              data-testid="input-social-telegram"
+            />
+          </div>
+          <div>
+            <Label>YouTube</Label>
+            <Input
+              value={settings.social.youtube}
+              onChange={(e) => updateSocial("youtube", e.target.value)}
+              placeholder="https://youtube.com/@..."
+              className="mt-1"
+              data-testid="input-social-youtube"
+            />
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* About Settings */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Eye className="w-5 h-5" />
+            Thông tin giới thiệu
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div>
+            <Label>Tiêu đề</Label>
+            <Input
+              value={settings.about.title}
+              onChange={(e) => updateAbout("title", e.target.value)}
+              placeholder="PhotoBooth Online"
+              className="mt-1"
+              data-testid="input-about-title"
+            />
+          </div>
+          <div>
+            <Label>Mô tả</Label>
+            <Textarea
+              value={settings.about.description}
+              onChange={(e) => updateAbout("description", e.target.value)}
+              placeholder="Mô tả về website..."
+              className="mt-1"
+              rows={4}
+              data-testid="input-about-description"
+            />
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Footer Settings */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Settings className="w-5 h-5" />
+            Footer
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div>
+            <Label>Copyright</Label>
+            <Input
+              value={settings.footer.copyright}
+              onChange={(e) => updateFooter("copyright", e.target.value)}
+              placeholder="© 2026 PhotoBooth Online"
+              className="mt-1"
+              data-testid="input-footer-copyright"
+            />
+          </div>
+          <div>
+            <Label>Slogan</Label>
+            <Input
+              value={settings.footer.slogan}
+              onChange={(e) => updateFooter("slogan", e.target.value)}
+              placeholder="Chụp ảnh đẹp, chia sẻ khoảnh khắc"
+              className="mt-1"
+              data-testid="input-footer-slogan"
+            />
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Save Button */}
+      <div className="lg:col-span-2">
+        <Button
+          onClick={handleSave}
+          disabled={saving}
+          className="w-full bg-pink-500 hover:bg-pink-600"
+          data-testid="button-save-settings"
+        >
+          <Save className="w-4 h-4 mr-2" />
+          {saving ? "Đang lưu..." : "Lưu tất cả cài đặt"}
+        </Button>
+      </div>
+    </div>
   );
 }
 
@@ -698,7 +985,7 @@ export default function AdminPage() {
             </div>
             <div>
               <h1 className="font-bold text-lg">Admin Dashboard</h1>
-              <p className="text-xs text-gray-500">Quản lý Frame & Danh mục</p>
+              <p className="text-xs text-gray-500">Quản lý Frame, Danh mục & Cài đặt</p>
             </div>
           </div>
           <Button variant="outline" onClick={handleLogout} data-testid="button-logout">
@@ -713,6 +1000,7 @@ export default function AdminPage() {
           <TabsList>
             <TabsTrigger value="frames" data-testid="tab-frames">Quản lý Frame</TabsTrigger>
             <TabsTrigger value="topics" data-testid="tab-topics">Quản lý Danh mục</TabsTrigger>
+            <TabsTrigger value="settings" data-testid="tab-settings">Cài đặt Website</TabsTrigger>
           </TabsList>
 
           {/* Frames Tab */}
@@ -766,6 +1054,11 @@ export default function AdminPage() {
                 onRefresh={fetchData}
               />
             </div>
+          </TabsContent>
+
+          {/* Settings Tab */}
+          <TabsContent value="settings">
+            <SettingsManager adminKey={adminKey} />
           </TabsContent>
         </Tabs>
       </main>
