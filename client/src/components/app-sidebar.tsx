@@ -1,4 +1,4 @@
-import { Home, Image, Frame, PenTool, Mail, ChevronDown, Star, Camera, Lightbulb } from "lucide-react";
+import { Home, Image, Frame, PenTool, Mail, ChevronDown, Star, Lightbulb } from "lucide-react";
 import { Link, useLocation } from "wouter";
 import { cn } from "@/lib/utils";
 import { useState } from "react";
@@ -110,17 +110,9 @@ export function AppSidebar() {
       </SidebarContent>
 
       <SidebarFooter className="p-4">
-        <div className="p-4 rounded-xl bg-gradient-to-br from-gray-50 to-gray-100 border border-gray-200">
-          <p className="text-[10px] text-gray-400 uppercase tracking-wide mb-2">Dành cho chủ shop</p>
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-lg bg-gradient-to-br from-pink-400 to-pink-500 flex items-center justify-center">
-              <Camera className="w-5 h-5 text-white" />
-            </div>
-            <div>
-              <p className="text-sm font-medium text-gray-700">Phần mềm Photobooth Kinh Doanh</p>
-              <p className="text-xs text-gray-400">hihibooth.app · <span className="text-pink-500 cursor-pointer">Xem ngay</span></p>
-            </div>
-          </div>
+        <div className="p-3 rounded-xl bg-gradient-to-br from-pink-50 to-pink-100 border border-pink-200 text-center">
+          <p className="text-xs text-pink-600 font-medium">PhotoBooth Online</p>
+          <p className="text-[10px] text-pink-400 mt-1">Chụp ảnh đẹp, chia sẻ khoảnh khắc</p>
         </div>
       </SidebarFooter>
     </Sidebar>
