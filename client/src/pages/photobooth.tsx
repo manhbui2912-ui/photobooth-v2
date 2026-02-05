@@ -11,6 +11,7 @@ import FilterSelector from "@/components/photobooth/filter-selector";
 import EffectsSelector from "@/components/photobooth/effects-selector";
 import FrameSelector from "@/components/photobooth/frame-selector";
 import FrameLibrary from "@/components/photobooth/frame-library";
+import FramePicker from "@/components/photobooth/frame-picker";
 import CountdownOverlay from "@/components/photobooth/countdown-overlay";
 import { useToast } from "@/hooks/use-toast";
 import { renderPhotoStrip, downloadImage } from "@/lib/canvas-utils";
@@ -24,6 +25,7 @@ export default function PhotoboothPage() {
   const [selectedFrame, setSelectedFrame] = useState<FrameId>("classic");
   const [selectedOverlayFrame, setSelectedOverlayFrame] = useState<OverlayFrame | null>(null);
   const [customFrames, setCustomFrames] = useState<OverlayFrame[]>([]);
+  const [showFramePicker, setShowFramePicker] = useState(false);
   const [isCapturing, setIsCapturing] = useState(false);
   const [countdown, setCountdown] = useState<number | null>(null);
   const [countdownDuration, setCountdownDuration] = useState(3);
@@ -42,11 +44,19 @@ export default function PhotoboothPage() {
     
     const photoData = cameraRef.current.capturePhoto();
     if (photoData) {
+      const newLength = photos.length + 1;
       setPhotos(prev => [...prev, photoData]);
       toast({
         title: "Đã chụp!",
-        description: `Ảnh ${photos.length + 1}/${MAX_PHOTOS}`,
+        description: `Ảnh ${newLength}/${MAX_PHOTOS}`,
       });
+      
+      // Auto show frame picker when all photos captured
+      if (newLength >= MAX_PHOTOS) {
+        setTimeout(() => {
+          setShowFramePicker(true);
+        }, 500);
+      }
     }
   }, [photos.length, toast]);
 
@@ -101,6 +111,12 @@ export default function PhotoboothPage() {
         } else {
           newPhotos.push(result);
         }
+        // Auto show frame picker when all photos uploaded
+        if (newPhotos.length >= MAX_PHOTOS) {
+          setTimeout(() => {
+            setShowFramePicker(true);
+          }, 500);
+        }
         return newPhotos;
       });
     };
@@ -110,6 +126,8 @@ export default function PhotoboothPage() {
 
   const handleRetake = useCallback(() => {
     setPhotos([]);
+    setShowFramePicker(false);
+    setSelectedOverlayFrame(null);
     toast({
       title: "Đã xóa tất cả",
       description: "Sẵn sàng chụp lại!",
@@ -170,6 +188,24 @@ export default function PhotoboothPage() {
     setCustomFrames(prev => [...prev, frame]);
     setSelectedOverlayFrame(frame);
   }, []);
+
+  // Show Frame Picker view when all photos are captured
+  if (showFramePicker && photos.length >= MAX_PHOTOS) {
+    return (
+      <FramePicker
+        photos={photos}
+        filter={currentFilter.cssFilter}
+        effects={selectedEffects}
+        selectedFrame={selectedOverlayFrame}
+        onSelectFrame={setSelectedOverlayFrame}
+        onUploadFrame={handleUploadFrame}
+        onDownload={handleDownload}
+        onBack={() => setShowFramePicker(false)}
+        isDownloading={isDownloading}
+        customFrames={customFrames}
+      />
+    );
+  }
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-purple-950 via-violet-900 to-fuchsia-900">
@@ -308,7 +344,7 @@ export default function PhotoboothPage() {
                 <div className="space-y-4">
                   <FrameSelector 
                     selected={selectedFrame}
-                    onSelect={(id) => {
+                    onSelect={(id: FrameId) => {
                       setSelectedFrame(id);
                       setSelectedOverlayFrame(null);
                     }}
@@ -341,7 +377,7 @@ export default function PhotoboothPage() {
             <Card className="p-6 bg-black/40 border-white/10 backdrop-blur-sm">
               <div className="flex items-center justify-between mb-4">
                 <h2 className="text-lg font-semibold text-white">Ảnh Strip</h2>
-                <div className="flex gap-2">
+                <div className="flex gap-2 flex-wrap">
                   <Button
                     variant="ghost"
                     size="sm"
@@ -352,6 +388,18 @@ export default function PhotoboothPage() {
                     <RotateCcw className="w-4 h-4 mr-1" />
                     Chụp lại
                   </Button>
+                  {photos.length >= MAX_PHOTOS && (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => setShowFramePicker(true)}
+                      className="border-pink-400 text-pink-300"
+                      data-testid="button-choose-frame"
+                    >
+                      <Image className="w-4 h-4 mr-1" />
+                      Chọn khung
+                    </Button>
+                  )}
                   <Button
                     size="sm"
                     onClick={handleDownload}
