@@ -43,9 +43,14 @@ export class MemStorage implements IStorage {
 
   async createPhotoSession(insertSession: InsertPhotoSession): Promise<PhotoSession> {
     const id = randomUUID();
+    const photos = (insertSession.photos as string[] | undefined) ?? [];
+    const effectsList = (insertSession.effects as string[] | undefined) ?? [];
     const session: PhotoSession = {
-      ...insertSession,
       id,
+      photos,
+      filter: insertSession.filter ?? "normal",
+      effects: effectsList,
+      frame: insertSession.frame ?? "classic",
       createdAt: new Date(),
     };
     this.photoSessions.set(id, session);
