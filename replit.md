@@ -8,6 +8,98 @@ PhotoBooth Online is a web-based photo strip application that allows users to ca
 
 Preferred communication style: Simple, everyday language.
 
+## Project Structure
+
+```
+photobooth-online/
+├── client/                          # Frontend React Application
+│   └── src/
+│       ├── components/
+│       │   ├── admin/               # Admin Dashboard Components
+│       │   │   ├── index.ts         # Module exports & documentation
+│       │   │   ├── admin-login.tsx  # Key-based authentication form
+│       │   │   └── topic-manager.tsx # Category/topic CRUD
+│       │   ├── frames/              # Frame Components Documentation
+│       │   │   └── index.ts         # Module exports & documentation
+│       │   ├── photobooth/          # PhotoBooth Components
+│       │   │   ├── index.ts         # Module exports
+│       │   │   ├── camera-view.tsx  # Camera capture with error handling
+│       │   │   ├── photo-strip.tsx  # Photo strip renderer
+│       │   │   ├── filter-selector.tsx    # Filter options
+│       │   │   ├── effects-selector.tsx   # Visual effects
+│       │   │   ├── frame-selector.tsx     # Basic border frames
+│       │   │   ├── frame-library.tsx      # Overlay frame browser
+│       │   │   ├── frame-picker.tsx       # Full-screen frame dialog
+│       │   │   ├── capture-frame-selector.tsx # Capture overlay selector
+│       │   │   ├── image-cropper.tsx      # Drag/zoom image cropper
+│       │   │   ├── countdown-overlay.tsx  # Animated countdown
+│       │   │   └── layout-selector.tsx    # Layout options
+│       │   ├── ui/                  # shadcn/ui Components
+│       │   │   ├── button.tsx, card.tsx, dialog.tsx, etc.
+│       │   │   └── sidebar.tsx      # Navigation sidebar
+│       │   └── app-sidebar.tsx      # Main sidebar navigation
+│       ├── hooks/
+│       │   ├── use-mobile.tsx       # Mobile detection hook
+│       │   └── use-toast.ts         # Toast notification hook
+│       ├── lib/
+│       │   ├── canvas-utils.ts      # Canvas rendering utilities
+│       │   ├── queryClient.ts       # TanStack Query setup
+│       │   └── utils.ts             # Utility functions
+│       ├── pages/
+│       │   ├── photobooth.tsx       # Main PhotoBooth page
+│       │   ├── admin.tsx            # Admin Dashboard (login, frames, topics, settings)
+│       │   ├── frames.tsx           # Public frame library browser
+│       │   ├── create-frame.tsx     # Frame creation guide
+│       │   ├── contact.tsx          # Contact page
+│       │   ├── feedback.tsx         # Feedback page
+│       │   └── not-found.tsx        # 404 page
+│       ├── App.tsx                  # Main app with routing
+│       ├── main.tsx                 # React entry point
+│       └── index.css                # Global styles
+│
+├── server/                          # Backend Express Server
+│   ├── index.ts                     # Server entry point
+│   ├── routes.ts                    # General API routes
+│   ├── frames.ts                    # Frame & Admin API routes
+│   ├── storage.ts                   # Data storage interface
+│   ├── static.ts                    # Static file serving
+│   └── vite.ts                      # Vite dev middleware
+│
+├── shared/                          # Shared Types & Schema
+│   └── schema.ts                    # Type definitions (OverlayFrame, Topic, SiteSettings, etc.)
+│
+├── data/                            # JSON Data Storage
+│   ├── frames.json                  # Frame metadata
+│   ├── topics.json                  # Topic/category metadata
+│   └── settings.json                # Site settings
+│
+├── public/                          # Static Assets
+│   └── frames/                      # Uploaded frame PNG files
+│
+├── package.json                     # Dependencies
+├── tsconfig.json                    # TypeScript config
+├── tailwind.config.ts               # Tailwind CSS config
+├── vite.config.ts                   # Vite build config
+└── drizzle.config.ts                # Database config
+```
+
+## Key Files Reference
+
+### Admin Dashboard
+- **Page**: `client/src/pages/admin.tsx` - Contains all admin functionality
+- **Components**: AdminLogin, TopicManager, SettingsManager, FrameUploadForm, FrameList
+- **API**: `server/frames.ts` - All admin API endpoints
+
+### Frame System
+- **Storage**: `data/frames.json` (metadata), `public/frames/` (PNG files)
+- **Components**: `client/src/components/photobooth/frame-*.tsx`
+- **Types**: `shared/schema.ts` (OverlayFrame, LayoutId, Topic)
+
+### PhotoBooth
+- **Main Page**: `client/src/pages/photobooth.tsx`
+- **Camera**: `client/src/components/photobooth/camera-view.tsx`
+- **Canvas**: `client/src/lib/canvas-utils.ts`
+
 ## System Architecture
 
 ### Frontend Architecture
