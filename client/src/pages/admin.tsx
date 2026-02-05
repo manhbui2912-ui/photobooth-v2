@@ -1,5 +1,5 @@
-import { useState, useCallback, useEffect } from "react";
-import { Upload, Trash2, Edit, Save, X, Eye, Lock, LogOut, Plus, FolderOpen, Settings, Mail, Phone, MapPin, Globe, Palette, Link } from "lucide-react";
+import { useState, useCallback, useEffect, useMemo } from "react";
+import { Upload, Trash2, Edit, Save, X, Eye, Lock, LogOut, Plus, FolderOpen, Settings, Mail, Phone, MapPin, Globe, Palette, Link, Search, Star, CheckSquare, Square, Power, Tag } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -976,7 +976,7 @@ function FrameUploadForm({
 }
 
 // ============================================
-// Frame List Component
+// Frame List Component (with Search, Filter, Featured, Batch)
 // ============================================
 function FrameList({
   frames,
@@ -1001,6 +1001,12 @@ function FrameList({
 }) {
   const { toast } = useToast();
   const [deleting, setDeleting] = useState<string | null>(null);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [filterStatus, setFilterStatus] = useState("all");
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [batchLoading, setBatchLoading] = useState(false);
+  const [batchTopicDialogOpen, setBatchTopicDialogOpen] = useState(false);
+  const [batchTopicValue, setBatchTopicValue] = useState("");
 
   const handleDelete = async (frame: OverlayFrame) => {
     if (!confirm(`Xóa frame "${frame.name}"?`)) return;
@@ -1025,47 +1031,251 @@ function FrameList({
     }
   };
 
-  // Filter frames
-  const filteredFrames = frames.filter((frame) => {
-    const matchLayout = filterLayout === "all" || frame.layout === filterLayout;
-    const matchTopic = filterTopic === "all" || frame.category === filterTopic;
-    return matchLayout && matchTopic;
-  });
+  // Toggle featured status
+  const handleToggleFeatured = async (frame: OverlayFrame) => {
+    try {
+      const res = await fetch(`/api/admin/frames/${frame.id}/toggle-featured`, {
+        method: "PATCH",
+        headers: { "x-admin-key": adminKey },
+      });
+
+      if (res.ok) {
+        toast({ title: frame.isFeatured ? "Đã bỏ nổi bật" : "Đã đánh dấu nổi bật" });
+        onRefresh();
+      }
+    } catch {
+      toast({ title: "Lỗi", variant: "destructive" });
+    }
+  };
+
+  // Toggle active status
+  const handleToggleActive = async (frame: OverlayFrame) => {
+    try {
+      const res = await fetch(`/api/admin/frames/${frame.id}/toggle-active`, {
+        method: "PATCH",
+        headers: { "x-admin-key": adminKey },
+      });
+
+      if (res.ok) {
+        const isActive = frame.isActive !== false;
+        toast({ title: isActive ? "Đã ẩn frame" : "Đã hiện frame" });
+        onRefresh();
+      }
+    } catch {
+      toast({ title: "Lỗi", variant: "destructive" });
+    }
+  };
+
+  // Selection handlers
+  const handleSelectFrame = (id: string) => {
+    setSelectedIds(prev => 
+      prev.includes(id) ? prev.filter(i => i !== id) : [...prev, id]
+    );
+  };
+
+  const handleSelectAll = () => {
+    if (selectedIds.length === filteredFrames.length) {
+      setSelectedIds([]);
+    } else {
+      setSelectedIds(filteredFrames.map(f => f.id));
+    }
+  };
+
+  // Batch delete
+  const handleBatchDelete = async () => {
+    if (!confirm(`Xóa ${selectedIds.length} frame đã chọn?`)) return;
+
+    setBatchLoading(true);
+    try {
+      const res = await fetch("/api/admin/frames/batch-delete", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-admin-key": adminKey },
+        body: JSON.stringify({ ids: selectedIds }),
+      });
+
+      if (res.ok) {
+        const data = await res.json();
+        toast({ title: `Đã xóa ${data.deletedCount} frame` });
+        setSelectedIds([]);
+        onRefresh();
+      }
+    } catch {
+      toast({ title: "Lỗi", variant: "destructive" });
+    } finally {
+      setBatchLoading(false);
+    }
+  };
+
+  // Batch update active
+  const handleBatchToggleActive = async (isActive: boolean) => {
+    setBatchLoading(true);
+    try {
+      const res = await fetch("/api/admin/frames/batch-update", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-admin-key": adminKey },
+        body: JSON.stringify({ ids: selectedIds, updates: { isActive } }),
+      });
+
+      if (res.ok) {
+        toast({ title: isActive ? "Đã hiện các frame" : "Đã ẩn các frame" });
+        setSelectedIds([]);
+        onRefresh();
+      }
+    } catch {
+      toast({ title: "Lỗi", variant: "destructive" });
+    } finally {
+      setBatchLoading(false);
+    }
+  };
+
+  // Batch update topic
+  const handleBatchUpdateTopic = async () => {
+    if (!batchTopicValue) return;
+
+    setBatchLoading(true);
+    try {
+      const res = await fetch("/api/admin/frames/batch-update", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-admin-key": adminKey },
+        body: JSON.stringify({ ids: selectedIds, updates: { category: batchTopicValue } }),
+      });
+
+      if (res.ok) {
+        toast({ title: "Đã cập nhật danh mục" });
+        setSelectedIds([]);
+        setBatchTopicDialogOpen(false);
+        onRefresh();
+      }
+    } catch {
+      toast({ title: "Lỗi", variant: "destructive" });
+    } finally {
+      setBatchLoading(false);
+    }
+  };
+
+  // Filter frames with search, layout, topic, and status
+  const filteredFrames = useMemo(() => {
+    return frames.filter((frame) => {
+      const matchLayout = filterLayout === "all" || frame.layout === filterLayout;
+      const matchTopic = filterTopic === "all" || frame.category === filterTopic;
+      const matchSearch = !searchQuery || frame.name.toLowerCase().includes(searchQuery.toLowerCase());
+      const isActive = frame.isActive !== false;
+      const matchStatus = filterStatus === "all" || 
+        (filterStatus === "active" && isActive) ||
+        (filterStatus === "inactive" && !isActive);
+      return matchLayout && matchTopic && matchSearch && matchStatus;
+    });
+  }, [frames, filterLayout, filterTopic, searchQuery, filterStatus]);
+
+  const filteredTopics = topics.filter(t => t.id !== "all");
 
   return (
     <Card>
-      <CardHeader>
+      <CardHeader className="space-y-4">
         <CardTitle className="flex items-center justify-between flex-wrap gap-2">
           <span>Danh sách Frame ({filteredFrames.length})</span>
-          <div className="flex gap-2">
-            {/* Layout Filter */}
-            <Select value={filterLayout} onValueChange={onFilterLayoutChange}>
-              <SelectTrigger className="w-32" data-testid="filter-layout">
-                <SelectValue placeholder="Layout" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">Tất cả Layout</SelectItem>
-                <SelectItem value="1x2">1x2</SelectItem>
-                <SelectItem value="1x3">1x3</SelectItem>
-                <SelectItem value="1x4">1x4</SelectItem>
-                <SelectItem value="2x2">2x2</SelectItem>
-              </SelectContent>
-            </Select>
-            {/* Topic Filter */}
-            <Select value={filterTopic} onValueChange={onFilterTopicChange}>
-              <SelectTrigger className="w-40" data-testid="filter-topic">
-                <SelectValue placeholder="Danh mục" />
-              </SelectTrigger>
-              <SelectContent>
-                {topics.map((topic) => (
-                  <SelectItem key={topic.id} value={topic.id}>
-                    {topic.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
         </CardTitle>
+        
+        {/* Search & Filters Bar */}
+        <div className="flex flex-wrap gap-2">
+          {/* Search Input */}
+          <div className="relative flex-1 min-w-[200px]">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+            <Input
+              placeholder="Tìm theo tên..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="pl-9"
+              data-testid="input-search-frames"
+            />
+          </div>
+          
+          {/* Layout Filter */}
+          <Select value={filterLayout} onValueChange={onFilterLayoutChange}>
+            <SelectTrigger className="w-32" data-testid="filter-layout">
+              <SelectValue placeholder="Layout" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">Tất cả Layout</SelectItem>
+              <SelectItem value="1x2">1x2</SelectItem>
+              <SelectItem value="1x3">1x3</SelectItem>
+              <SelectItem value="1x4">1x4</SelectItem>
+              <SelectItem value="2x2">2x2</SelectItem>
+            </SelectContent>
+          </Select>
+          
+          {/* Topic Filter */}
+          <Select value={filterTopic} onValueChange={onFilterTopicChange}>
+            <SelectTrigger className="w-40" data-testid="filter-topic">
+              <SelectValue placeholder="Danh mục" />
+            </SelectTrigger>
+            <SelectContent>
+              {topics.map((topic) => (
+                <SelectItem key={topic.id} value={topic.id}>
+                  {topic.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          
+          {/* Status Filter */}
+          <Select value={filterStatus} onValueChange={setFilterStatus}>
+            <SelectTrigger className="w-32" data-testid="filter-status">
+              <SelectValue placeholder="Trạng thái" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">Tất cả</SelectItem>
+              <SelectItem value="active">Đang hiện</SelectItem>
+              <SelectItem value="inactive">Đang ẩn</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+
+        {/* Batch Action Bar */}
+        {selectedIds.length > 0 && (
+          <div className="flex items-center gap-2 p-3 bg-pink-50 rounded-lg border border-pink-200">
+            <span className="text-sm font-medium text-pink-700">
+              Đã chọn {selectedIds.length} frame
+            </span>
+            <div className="flex-1" />
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => handleBatchToggleActive(true)}
+              disabled={batchLoading}
+              data-testid="button-batch-show"
+            >
+              <Power className="w-4 h-4 mr-1" /> Hiện
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => handleBatchToggleActive(false)}
+              disabled={batchLoading}
+              data-testid="button-batch-hide"
+            >
+              <Power className="w-4 h-4 mr-1" /> Ẩn
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => setBatchTopicDialogOpen(true)}
+              disabled={batchLoading}
+              data-testid="button-batch-topic"
+            >
+              <Tag className="w-4 h-4 mr-1" /> Gán Topic
+            </Button>
+            <Button
+              size="sm"
+              variant="destructive"
+              onClick={handleBatchDelete}
+              disabled={batchLoading}
+              data-testid="button-batch-delete"
+            >
+              <Trash2 className="w-4 h-4 mr-1" /> Xóa
+            </Button>
+          </div>
+        )}
       </CardHeader>
       <CardContent>
         {filteredFrames.length === 0 ? (
@@ -1074,57 +1284,166 @@ function FrameList({
             <p className="text-sm mt-1">Thử thay đổi bộ lọc hoặc upload frame mới</p>
           </div>
         ) : (
-          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
-            {filteredFrames.map((frame) => (
-              <div
-                key={frame.id}
-                className="border rounded-lg overflow-hidden bg-white hover-elevate"
-                data-testid={`frame-item-${frame.id}`}
+          <>
+            {/* Select All Checkbox */}
+            <div className="flex items-center gap-2 mb-4">
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={handleSelectAll}
+                data-testid="button-select-all"
               >
-                <div className="aspect-[3/4] bg-gray-100 relative">
-                  <img
-                    src={frame.imageUrl}
-                    alt={frame.name}
-                    className="w-full h-full object-contain"
-                  />
-                  <div className="absolute top-2 right-2 flex gap-1">
-                    <Button
-                      size="icon"
-                      variant="outline"
-                      className="w-8 h-8 bg-white/80"
-                      onClick={() => onEdit(frame)}
-                      data-testid={`button-edit-${frame.id}`}
+                {selectedIds.length === filteredFrames.length ? (
+                  <CheckSquare className="w-4 h-4 mr-1" />
+                ) : (
+                  <Square className="w-4 h-4 mr-1" />
+                )}
+                {selectedIds.length === filteredFrames.length ? "Bỏ chọn tất cả" : "Chọn tất cả"}
+              </Button>
+            </div>
+
+            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+              {filteredFrames.map((frame) => {
+                const isSelected = selectedIds.includes(frame.id);
+                const isActive = frame.isActive !== false;
+                
+                return (
+                  <div
+                    key={frame.id}
+                    className={`border rounded-lg overflow-hidden bg-white hover-elevate relative ${
+                      isSelected ? "ring-2 ring-pink-500" : ""
+                    } ${!isActive ? "opacity-60" : ""}`}
+                    data-testid={`frame-item-${frame.id}`}
+                  >
+                    {/* Selection Checkbox */}
+                    <div 
+                      className="absolute top-2 left-2 z-10 cursor-pointer"
+                      onClick={() => handleSelectFrame(frame.id)}
                     >
-                      <Edit className="w-4 h-4" />
-                    </Button>
-                    <Button
-                      size="icon"
-                      variant="outline"
-                      className="w-8 h-8 bg-white/80 text-red-500"
-                      onClick={() => handleDelete(frame)}
-                      disabled={deleting === frame.id}
-                      data-testid={`button-delete-${frame.id}`}
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </Button>
+                      <div className={`w-6 h-6 rounded border-2 flex items-center justify-center ${
+                        isSelected ? "bg-pink-500 border-pink-500 text-white" : "bg-white/80 border-gray-300"
+                      }`}>
+                        {isSelected && <CheckSquare className="w-4 h-4" />}
+                      </div>
+                    </div>
+                    
+                    {/* Featured Badge */}
+                    {frame.isFeatured && (
+                      <div className="absolute top-2 left-10 z-10">
+                        <Badge className="bg-yellow-400 text-yellow-900">
+                          <Star className="w-3 h-3 mr-1" /> Nổi bật
+                        </Badge>
+                      </div>
+                    )}
+
+                    <div className="aspect-[3/4] bg-gray-100 relative">
+                      <img
+                        src={frame.imageUrl}
+                        alt={frame.name}
+                        className="w-full h-full object-contain"
+                      />
+                      <div className="absolute top-2 right-2 flex gap-1">
+                        {/* Featured Toggle */}
+                        <Button
+                          size="icon"
+                          variant="outline"
+                          className={`w-8 h-8 ${frame.isFeatured ? "bg-yellow-100 text-yellow-600" : "bg-white/80"}`}
+                          onClick={() => handleToggleFeatured(frame)}
+                          title={frame.isFeatured ? "Bỏ nổi bật" : "Đánh dấu nổi bật"}
+                          data-testid={`button-featured-${frame.id}`}
+                        >
+                          <Star className="w-4 h-4" />
+                        </Button>
+                        <Button
+                          size="icon"
+                          variant="outline"
+                          className="w-8 h-8 bg-white/80"
+                          onClick={() => onEdit(frame)}
+                          data-testid={`button-edit-${frame.id}`}
+                        >
+                          <Edit className="w-4 h-4" />
+                        </Button>
+                        <Button
+                          size="icon"
+                          variant="outline"
+                          className="w-8 h-8 bg-white/80 text-red-500"
+                          onClick={() => handleDelete(frame)}
+                          disabled={deleting === frame.id}
+                          data-testid={`button-delete-${frame.id}`}
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </Button>
+                      </div>
+                      
+                      {/* Active Toggle at bottom */}
+                      <div className="absolute bottom-2 right-2">
+                        <Button
+                          size="sm"
+                          variant={isActive ? "default" : "outline"}
+                          className={`text-xs ${isActive ? "bg-green-500 hover:bg-green-600" : "bg-white/80"}`}
+                          onClick={() => handleToggleActive(frame)}
+                          data-testid={`button-active-${frame.id}`}
+                        >
+                          <Power className="w-3 h-3 mr-1" />
+                          {isActive ? "Hiện" : "Ẩn"}
+                        </Button>
+                      </div>
+                    </div>
+                    <div className="p-3">
+                      <p className="font-medium text-sm truncate">{frame.name}</p>
+                      <div className="flex gap-1 mt-1 flex-wrap">
+                        <Badge variant="secondary" className="text-xs">
+                          {frame.layout}
+                        </Badge>
+                        <Badge variant="outline" className="text-xs">
+                          {frame.topicName || frame.category}
+                        </Badge>
+                      </div>
+                    </div>
                   </div>
-                </div>
-                <div className="p-3">
-                  <p className="font-medium text-sm truncate">{frame.name}</p>
-                  <div className="flex gap-1 mt-1 flex-wrap">
-                    <Badge variant="secondary" className="text-xs">
-                      {frame.layout}
-                    </Badge>
-                    <Badge variant="outline" className="text-xs">
-                      {frame.topicName || frame.category}
-                    </Badge>
-                  </div>
-                </div>
-              </div>
-            ))}
-          </div>
+                );
+              })}
+            </div>
+          </>
         )}
       </CardContent>
+
+      {/* Batch Topic Dialog */}
+      <Dialog open={batchTopicDialogOpen} onOpenChange={setBatchTopicDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Gán Danh mục cho {selectedIds.length} frame</DialogTitle>
+          </DialogHeader>
+          <div className="py-4">
+            <Label>Chọn danh mục</Label>
+            <Select value={batchTopicValue} onValueChange={setBatchTopicValue}>
+              <SelectTrigger className="mt-2" data-testid="select-batch-topic">
+                <SelectValue placeholder="Chọn danh mục..." />
+              </SelectTrigger>
+              <SelectContent>
+                {filteredTopics.map((topic) => (
+                  <SelectItem key={topic.id} value={topic.id}>
+                    {topic.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setBatchTopicDialogOpen(false)}>
+              Hủy
+            </Button>
+            <Button 
+              onClick={handleBatchUpdateTopic} 
+              disabled={!batchTopicValue || batchLoading}
+              className="bg-pink-500"
+              data-testid="button-confirm-batch-topic"
+            >
+              Xác nhận
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </Card>
   );
 }

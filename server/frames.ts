@@ -446,6 +446,8 @@ router.post("/frames", adminAuth, upload.single("image"), async (req: Request, r
       layout: layout as OverlayFrame["layout"],
       category: category || "custom",
       topicName: topics.find(t => t.id === category)?.name || category,
+      isActive: true,
+      isFeatured: false,
     };
 
     frames.push(newFrame);
@@ -590,6 +592,132 @@ router.delete("/frames/:id", adminAuth, async (req: Request, res: Response) => {
   } catch (error) {
     console.error("Error deleting frame:", error);
     res.status(500).json({ error: "Failed to delete frame" });
+  }
+});
+
+// ============================================
+// FRAME API - Toggle & Batch Operations
+// ============================================
+
+// PATCH /api/admin/frames/:id/toggle-active - Toggle active status
+router.patch("/frames/:id/toggle-active", adminAuth, async (req: Request, res: Response) => {
+  try {
+    const { id } = req.params;
+    const frames = await readFrames();
+    const frameIndex = frames.findIndex(f => f.id === id);
+
+    if (frameIndex === -1) {
+      return res.status(404).json({ error: "Frame not found" });
+    }
+
+    // Toggle isActive (default to true if undefined)
+    const currentActive = frames[frameIndex].isActive !== false;
+    frames[frameIndex].isActive = !currentActive;
+
+    await writeFrames(frames);
+    res.json(frames[frameIndex]);
+  } catch (error) {
+    console.error("Error toggling frame active:", error);
+    res.status(500).json({ error: "Failed to toggle frame active status" });
+  }
+});
+
+// PATCH /api/admin/frames/:id/toggle-featured - Toggle featured status
+router.patch("/frames/:id/toggle-featured", adminAuth, async (req: Request, res: Response) => {
+  try {
+    const { id } = req.params;
+    const frames = await readFrames();
+    const frameIndex = frames.findIndex(f => f.id === id);
+
+    if (frameIndex === -1) {
+      return res.status(404).json({ error: "Frame not found" });
+    }
+
+    // Toggle isFeatured
+    frames[frameIndex].isFeatured = !frames[frameIndex].isFeatured;
+
+    await writeFrames(frames);
+    res.json(frames[frameIndex]);
+  } catch (error) {
+    console.error("Error toggling frame featured:", error);
+    res.status(500).json({ error: "Failed to toggle frame featured status" });
+  }
+});
+
+// POST /api/admin/frames/batch-delete - Delete multiple frames
+router.post("/frames/batch-delete", adminAuth, async (req: Request, res: Response) => {
+  try {
+    const { ids } = req.body;
+
+    if (!ids || !Array.isArray(ids) || ids.length === 0) {
+      return res.status(400).json({ error: "No frame IDs provided" });
+    }
+
+    let frames = await readFrames();
+    const framesToDelete = frames.filter(f => ids.includes(f.id));
+
+    // Delete image files
+    for (const frame of framesToDelete) {
+      if (frame.imageUrl) {
+        const filePath = path.join(process.cwd(), "public", frame.imageUrl);
+        try {
+          await fs.unlink(filePath);
+        } catch {
+          // Ignore if file doesn't exist
+        }
+      }
+    }
+
+    // Remove frames from list
+    frames = frames.filter(f => !ids.includes(f.id));
+    await writeFrames(frames);
+
+    res.json({ success: true, deletedCount: framesToDelete.length });
+  } catch (error) {
+    console.error("Error batch deleting frames:", error);
+    res.status(500).json({ error: "Failed to delete frames" });
+  }
+});
+
+// POST /api/admin/frames/batch-update - Update multiple frames
+router.post("/frames/batch-update", adminAuth, async (req: Request, res: Response) => {
+  try {
+    const { ids, updates } = req.body;
+
+    if (!ids || !Array.isArray(ids) || ids.length === 0) {
+      return res.status(400).json({ error: "No frame IDs provided" });
+    }
+
+    if (!updates || typeof updates !== "object") {
+      return res.status(400).json({ error: "No updates provided" });
+    }
+
+    const frames = await readFrames();
+    const topics = await readTopics();
+    let updatedCount = 0;
+
+    for (let i = 0; i < frames.length; i++) {
+      if (ids.includes(frames[i].id)) {
+        // Apply updates
+        if (updates.category !== undefined) {
+          frames[i].category = updates.category;
+          frames[i].topicName = topics.find(t => t.id === updates.category)?.name || updates.category;
+        }
+        if (updates.isActive !== undefined) {
+          frames[i].isActive = updates.isActive;
+        }
+        if (updates.isFeatured !== undefined) {
+          frames[i].isFeatured = updates.isFeatured;
+        }
+        updatedCount++;
+      }
+    }
+
+    await writeFrames(frames);
+    res.json({ success: true, updatedCount });
+  } catch (error) {
+    console.error("Error batch updating frames:", error);
+    res.status(500).json({ error: "Failed to update frames" });
   }
 });
 
