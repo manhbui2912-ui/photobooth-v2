@@ -3,27 +3,48 @@ import multer from "multer";
 import path from "path";
 import fs from "fs/promises";
 import { existsSync } from "fs";
-import type { OverlayFrame } from "@shared/schema";
+import type { OverlayFrame, Topic } from "@shared/schema";
 
 const router = Router();
 
 // ============================================
 // Configuration
 // ============================================
+const DATA_DIR = path.join(process.cwd(), "data");
 const FRAMES_DIR = path.join(process.cwd(), "public", "frames");
-const FRAMES_DATA_FILE = path.join(process.cwd(), "data", "frames.json");
+const FRAMES_DATA_FILE = path.join(DATA_DIR, "frames.json");
+const TOPICS_DATA_FILE = path.join(DATA_DIR, "topics.json");
 
 // Simple rate limiting for brute-force protection
 const loginAttempts = new Map<string, { count: number; lastAttempt: number }>();
 const MAX_ATTEMPTS = 5;
 const LOCKOUT_TIME = 60000; // 1 minute
 
-// Ensure directories exist
+// Default topics
+const DEFAULT_TOPICS: Topic[] = [
+  { id: "all", name: "Tất Cả Danh Mục" },
+  { id: "cartoon", name: "Frame Cartoon" },
+  { id: "basic", name: "Frame Basic" },
+  { id: "amazing", name: "Frame Amazing ⭐" },
+  { id: "university", name: "Frame Đại Học" },
+  { id: "idol", name: "Frame IDOL Hoạt Hoa" },
+  { id: "event", name: "Frame Sự Kiện" },
+  { id: "kpop", name: "Frame Chụp Cùng Idol" },
+  { id: "cute", name: "Frame Cute" },
+  { id: "vintage", name: "Frame Vintage" },
+  { id: "custom", name: "Custom" },
+];
+
+// Ensure directories and files exist
 async function ensureDirectories() {
   await fs.mkdir(FRAMES_DIR, { recursive: true });
-  await fs.mkdir(path.dirname(FRAMES_DATA_FILE), { recursive: true });
+  await fs.mkdir(DATA_DIR, { recursive: true });
+  
   if (!existsSync(FRAMES_DATA_FILE)) {
     await fs.writeFile(FRAMES_DATA_FILE, "[]", "utf-8");
+  }
+  if (!existsSync(TOPICS_DATA_FILE)) {
+    await fs.writeFile(TOPICS_DATA_FILE, JSON.stringify(DEFAULT_TOPICS, null, 2), "utf-8");
   }
 }
 ensureDirectories();
@@ -89,15 +110,13 @@ router.post("/verify", (req: Request, res: Response) => {
         retryAfter: Math.ceil(timeLeft / 1000)
       });
     }
-    // Reset after lockout period
     loginAttempts.delete(ip);
   }
 
   if (key === expectedKey) {
-    loginAttempts.delete(ip); // Clear on success
+    loginAttempts.delete(ip);
     res.json({ success: true });
   } else {
-    // Track failed attempt
     const current = loginAttempts.get(ip) || { count: 0, lastAttempt: now };
     loginAttempts.set(ip, { count: current.count + 1, lastAttempt: now });
     res.status(401).json({ error: "Invalid key" });
@@ -105,7 +124,7 @@ router.post("/verify", (req: Request, res: Response) => {
 });
 
 // ============================================
-// Helper Functions
+// Helper Functions - Frames
 // ============================================
 async function readFrames(): Promise<OverlayFrame[]> {
   try {
@@ -121,13 +140,174 @@ async function writeFrames(frames: OverlayFrame[]): Promise<void> {
 }
 
 // ============================================
-// Public Routes (no auth required)
+// Helper Functions - Topics
+// ============================================
+async function readTopics(): Promise<Topic[]> {
+  try {
+    const data = await fs.readFile(TOPICS_DATA_FILE, "utf-8");
+    return JSON.parse(data);
+  } catch {
+    return DEFAULT_TOPICS;
+  }
+}
+
+async function writeTopics(topics: Topic[]): Promise<void> {
+  await fs.writeFile(TOPICS_DATA_FILE, JSON.stringify(topics, null, 2), "utf-8");
+}
+
+// ============================================
+// TOPIC API - Public Routes
 // ============================================
 
-// GET /api/admin/frames - Get all frames (public for photobooth)
-router.get("/frames", async (_req: Request, res: Response) => {
+// GET /api/admin/topics - Get all topics (public)
+router.get("/topics", async (_req: Request, res: Response) => {
   try {
+    const topics = await readTopics();
+    res.json(topics);
+  } catch (error) {
+    console.error("Error reading topics:", error);
+    res.status(500).json({ error: "Failed to read topics" });
+  }
+});
+
+// ============================================
+// TOPIC API - Admin Routes
+// ============================================
+
+// POST /api/admin/topics - Create new topic
+router.post("/topics", adminAuth, async (req: Request, res: Response) => {
+  try {
+    const { name, description } = req.body;
+
+    if (!name) {
+      return res.status(400).json({ error: "Name is required" });
+    }
+
+    const topics = await readTopics();
+    
+    // Generate ID from name
+    const id = name.toLowerCase()
+      .replace(/[^a-z0-9\s]/g, "")
+      .replace(/\s+/g, "-")
+      .substring(0, 20);
+
+    // Check if ID already exists
+    if (topics.some(t => t.id === id)) {
+      return res.status(400).json({ error: "Topic with similar name already exists" });
+    }
+
+    const newTopic: Topic = {
+      id,
+      name,
+      description: description || "",
+      createdAt: new Date().toISOString(),
+    };
+
+    topics.push(newTopic);
+    await writeTopics(topics);
+
+    res.status(201).json(newTopic);
+  } catch (error) {
+    console.error("Error creating topic:", error);
+    res.status(500).json({ error: "Failed to create topic" });
+  }
+});
+
+// PUT /api/admin/topics/:id - Update topic
+router.put("/topics/:id", adminAuth, async (req: Request, res: Response) => {
+  try {
+    const { id } = req.params;
+    const { name, description } = req.body;
+
+    if (id === "all") {
+      return res.status(400).json({ error: "Cannot modify 'all' topic" });
+    }
+
+    const topics = await readTopics();
+    const topicIndex = topics.findIndex(t => t.id === id);
+
+    if (topicIndex === -1) {
+      return res.status(404).json({ error: "Topic not found" });
+    }
+
+    topics[topicIndex] = {
+      ...topics[topicIndex],
+      name: name || topics[topicIndex].name,
+      description: description !== undefined ? description : topics[topicIndex].description,
+    };
+
+    await writeTopics(topics);
+    res.json(topics[topicIndex]);
+  } catch (error) {
+    console.error("Error updating topic:", error);
+    res.status(500).json({ error: "Failed to update topic" });
+  }
+});
+
+// DELETE /api/admin/topics/:id - Delete topic
+router.delete("/topics/:id", adminAuth, async (req: Request, res: Response) => {
+  try {
+    const { id } = req.params;
+
+    if (id === "all") {
+      return res.status(400).json({ error: "Cannot delete 'all' topic" });
+    }
+
+    const topics = await readTopics();
+    const topicIndex = topics.findIndex(t => t.id === id);
+
+    if (topicIndex === -1) {
+      return res.status(404).json({ error: "Topic not found" });
+    }
+
+    // Check if any frames use this topic
     const frames = await readFrames();
+    const framesUsingTopic = frames.filter(f => f.category === id);
+    
+    if (framesUsingTopic.length > 0) {
+      return res.status(400).json({ 
+        error: `Cannot delete topic. ${framesUsingTopic.length} frames are using it.` 
+      });
+    }
+
+    topics.splice(topicIndex, 1);
+    await writeTopics(topics);
+
+    res.json({ success: true });
+  } catch (error) {
+    console.error("Error deleting topic:", error);
+    res.status(500).json({ error: "Failed to delete topic" });
+  }
+});
+
+// ============================================
+// FRAME API - Public Routes
+// ============================================
+
+// GET /api/admin/frames - Get frames with optional filtering
+router.get("/frames", async (req: Request, res: Response) => {
+  try {
+    const { layout, topic } = req.query;
+    
+    let frames = await readFrames();
+    const topics = await readTopics();
+
+    // Add topic name to each frame
+    frames = frames.map(frame => ({
+      ...frame,
+      topicName: topics.find(t => t.id === frame.category)?.name || frame.category,
+    }));
+
+    // Filter by layout
+    if (layout && layout !== "all") {
+      frames = frames.filter(f => f.layout === layout);
+    }
+
+    // Filter by topic
+    if (topic && topic !== "all") {
+      frames = frames.filter(f => f.category === topic);
+    }
+
     res.json(frames);
   } catch (error) {
     console.error("Error reading frames:", error);
@@ -136,7 +316,7 @@ router.get("/frames", async (_req: Request, res: Response) => {
 });
 
 // ============================================
-// Admin Routes (auth required)
+// FRAME API - Admin Routes
 // ============================================
 
 // POST /api/admin/frames - Create new frame
@@ -154,6 +334,7 @@ router.post("/frames", adminAuth, upload.single("image"), async (req: Request, r
     }
 
     const frames = await readFrames();
+    const topics = await readTopics();
     
     const newFrame: OverlayFrame = {
       id: `frame-${Date.now()}`,
@@ -162,6 +343,7 @@ router.post("/frames", adminAuth, upload.single("image"), async (req: Request, r
       type: "overlay",
       layout: layout as OverlayFrame["layout"],
       category: category || "custom",
+      topicName: topics.find(t => t.id === category)?.name || category,
     };
 
     frames.push(newFrame);
@@ -189,6 +371,7 @@ router.put("/frames/:id", adminAuth, upload.single("image"), async (req: Request
     }
 
     const oldFrame = frames[frameIndex];
+    const topics = await readTopics();
 
     // If new image uploaded, delete old one
     if (req.file && oldFrame.imageUrl) {
@@ -206,6 +389,7 @@ router.put("/frames/:id", adminAuth, upload.single("image"), async (req: Request
       layout: layout || oldFrame.layout,
       category: category || oldFrame.category,
       imageUrl: req.file ? `/frames/${req.file.filename}` : oldFrame.imageUrl,
+      topicName: topics.find(t => t.id === (category || oldFrame.category))?.name,
     };
 
     await writeFrames(frames);

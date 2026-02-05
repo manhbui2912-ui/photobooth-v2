@@ -54,6 +54,14 @@ export const basicFrames = [
   { id: "minimal", name: "Minimal", borderColor: "#f8f8f8", borderWidth: 6, type: "basic" as const },
 ] as const;
 
+// Topic/Category types for organizing frames
+export interface Topic {
+  id: string;
+  name: string;
+  description?: string;
+  createdAt?: string;
+}
+
 // Overlay frame types (PNG frames that overlay on photos)
 export interface OverlayFrame {
   id: string;
@@ -61,7 +69,8 @@ export interface OverlayFrame {
   imageUrl: string;
   type: "overlay";
   layout: "1x2" | "1x3" | "1x4" | "2x2";
-  category: string;
+  category: string; // Topic ID
+  topicName?: string; // For display purposes
 }
 
 // Combined frame type

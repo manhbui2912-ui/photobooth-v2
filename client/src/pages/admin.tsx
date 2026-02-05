@@ -1,12 +1,15 @@
 import { useState, useCallback, useEffect } from "react";
-import { Upload, Trash2, Edit, Save, X, Eye, Lock, LogOut } from "lucide-react";
+import { Upload, Trash2, Edit, Save, X, Eye, Lock, LogOut, Plus, FolderOpen } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import { Badge } from "@/components/ui/badge";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useToast } from "@/hooks/use-toast";
-import type { OverlayFrame, LayoutId } from "@shared/schema";
+import type { OverlayFrame, LayoutId, Topic } from "@shared/schema";
 
 // ============================================
 // Types
@@ -43,7 +46,8 @@ function AdminLogin({ onLogin }: { onLogin: (key: string) => void }) {
         onLogin(key);
         toast({ title: "Đăng nhập thành công" });
       } else {
-        setError("Key không đúng");
+        const data = await res.json();
+        setError(data.error || "Key không đúng");
       }
     } catch {
       setError("Lỗi kết nối");
@@ -93,15 +97,178 @@ function AdminLogin({ onLogin }: { onLogin: (key: string) => void }) {
 }
 
 // ============================================
+// Topic Management Component
+// ============================================
+function TopicManager({
+  adminKey,
+  topics,
+  onRefresh,
+}: {
+  adminKey: string;
+  topics: Topic[];
+  onRefresh: () => void;
+}) {
+  const [newTopicName, setNewTopicName] = useState("");
+  const [editingTopic, setEditingTopic] = useState<Topic | null>(null);
+  const [loading, setLoading] = useState(false);
+  const { toast } = useToast();
+
+  const handleCreate = async () => {
+    if (!newTopicName.trim()) return;
+    
+    setLoading(true);
+    try {
+      const res = await fetch("/api/admin/topics", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-admin-key": adminKey },
+        body: JSON.stringify({ name: newTopicName }),
+      });
+
+      if (res.ok) {
+        toast({ title: "Đã tạo danh mục mới" });
+        setNewTopicName("");
+        onRefresh();
+      } else {
+        const data = await res.json();
+        toast({ title: "Lỗi", description: data.error, variant: "destructive" });
+      }
+    } catch {
+      toast({ title: "Lỗi", description: "Không thể tạo danh mục", variant: "destructive" });
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleUpdate = async () => {
+    if (!editingTopic) return;
+    
+    setLoading(true);
+    try {
+      const res = await fetch(`/api/admin/topics/${editingTopic.id}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json", "x-admin-key": adminKey },
+        body: JSON.stringify({ name: editingTopic.name }),
+      });
+
+      if (res.ok) {
+        toast({ title: "Đã cập nhật danh mục" });
+        setEditingTopic(null);
+        onRefresh();
+      } else {
+        const data = await res.json();
+        toast({ title: "Lỗi", description: data.error, variant: "destructive" });
+      }
+    } catch {
+      toast({ title: "Lỗi", description: "Không thể cập nhật", variant: "destructive" });
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleDelete = async (topic: Topic) => {
+    if (topic.id === "all") return;
+    if (!confirm(`Xóa danh mục "${topic.name}"?`)) return;
+
+    try {
+      const res = await fetch(`/api/admin/topics/${topic.id}`, {
+        method: "DELETE",
+        headers: { "x-admin-key": adminKey },
+      });
+
+      if (res.ok) {
+        toast({ title: "Đã xóa danh mục" });
+        onRefresh();
+      } else {
+        const data = await res.json();
+        toast({ title: "Lỗi", description: data.error, variant: "destructive" });
+      }
+    } catch {
+      toast({ title: "Lỗi", description: "Không thể xóa", variant: "destructive" });
+    }
+  };
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2">
+          <FolderOpen className="w-5 h-5" />
+          Quản lý Danh mục / Topic
+        </CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        {/* Create new topic */}
+        <div className="flex gap-2">
+          <Input
+            placeholder="Tên danh mục mới..."
+            value={newTopicName}
+            onChange={(e) => setNewTopicName(e.target.value)}
+            onKeyDown={(e) => e.key === "Enter" && handleCreate()}
+            data-testid="input-new-topic"
+          />
+          <Button onClick={handleCreate} disabled={loading || !newTopicName.trim()} data-testid="button-add-topic">
+            <Plus className="w-4 h-4" />
+          </Button>
+        </div>
+
+        {/* Topic list */}
+        <div className="space-y-2 max-h-64 overflow-y-auto">
+          {topics.filter(t => t.id !== "all").map((topic) => (
+            <div
+              key={topic.id}
+              className="flex items-center justify-between p-2 border rounded hover-elevate"
+              data-testid={`topic-item-${topic.id}`}
+            >
+              {editingTopic?.id === topic.id ? (
+                <Input
+                  value={editingTopic.name}
+                  onChange={(e) => setEditingTopic({ ...editingTopic, name: e.target.value })}
+                  className="flex-1 mr-2"
+                  autoFocus
+                />
+              ) : (
+                <span className="text-sm font-medium">{topic.name}</span>
+              )}
+              <div className="flex gap-1">
+                {editingTopic?.id === topic.id ? (
+                  <>
+                    <Button size="icon" variant="outline" onClick={handleUpdate} disabled={loading}>
+                      <Save className="w-4 h-4" />
+                    </Button>
+                    <Button size="icon" variant="outline" onClick={() => setEditingTopic(null)}>
+                      <X className="w-4 h-4" />
+                    </Button>
+                  </>
+                ) : (
+                  <>
+                    <Button size="icon" variant="ghost" onClick={() => setEditingTopic(topic)}>
+                      <Edit className="w-4 h-4" />
+                    </Button>
+                    <Button size="icon" variant="ghost" className="text-red-500" onClick={() => handleDelete(topic)}>
+                      <Trash2 className="w-4 h-4" />
+                    </Button>
+                  </>
+                )}
+              </div>
+            </div>
+          ))}
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
+// ============================================
 // Frame Upload Form Component
 // ============================================
 function FrameUploadForm({
   adminKey,
+  topics,
   editingFrame,
   onSuccess,
   onCancel,
 }: {
   adminKey: string;
+  topics: Topic[];
   editingFrame?: OverlayFrame | null;
   onSuccess: () => void;
   onCancel?: () => void;
@@ -116,6 +283,18 @@ function FrameUploadForm({
   const [loading, setLoading] = useState(false);
   const [dragOver, setDragOver] = useState(false);
   const { toast } = useToast();
+
+  useEffect(() => {
+    if (editingFrame) {
+      setFormData({
+        name: editingFrame.name,
+        layout: editingFrame.layout as LayoutId,
+        category: editingFrame.category,
+        image: null,
+      });
+      setPreview(editingFrame.imageUrl);
+    }
+  }, [editingFrame]);
 
   const handleImageChange = (file: File | null) => {
     if (file && file.type === "image/png") {
@@ -185,6 +364,8 @@ function FrameUploadForm({
     }
   };
 
+  const filteredTopics = topics.filter(t => t.id !== "all");
+
   return (
     <Card>
       <CardHeader>
@@ -238,7 +419,7 @@ function FrameUploadForm({
               id="frame-name"
               value={formData.name}
               onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-              placeholder="VD: K-Pop Purple"
+              placeholder="VD: K-Pop Purple, HelloKitty..."
               className="mt-1"
               data-testid="input-frame-name"
             />
@@ -255,17 +436,17 @@ function FrameUploadForm({
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="1x2">1x2 (2 ảnh)</SelectItem>
-                <SelectItem value="1x3">1x3 (3 ảnh)</SelectItem>
-                <SelectItem value="1x4">1x4 (4 ảnh)</SelectItem>
+                <SelectItem value="1x2">1x2 (2 ảnh dọc)</SelectItem>
+                <SelectItem value="1x3">1x3 (3 ảnh dọc)</SelectItem>
+                <SelectItem value="1x4">1x4 (4 ảnh dọc)</SelectItem>
                 <SelectItem value="2x2">2x2 (4 ảnh grid)</SelectItem>
               </SelectContent>
             </Select>
           </div>
 
-          {/* Category Input */}
+          {/* Topic/Category Select */}
           <div>
-            <Label htmlFor="frame-category">Category</Label>
+            <Label>Danh mục / Topic</Label>
             <Select
               value={formData.category}
               onValueChange={(v) => setFormData({ ...formData, category: v })}
@@ -274,11 +455,11 @@ function FrameUploadForm({
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="basic">Basic</SelectItem>
-                <SelectItem value="cute">Cute</SelectItem>
-                <SelectItem value="vintage">Vintage</SelectItem>
-                <SelectItem value="kpop">K-Pop</SelectItem>
-                <SelectItem value="custom">Custom</SelectItem>
+                {filteredTopics.map((topic) => (
+                  <SelectItem key={topic.id} value={topic.id}>
+                    {topic.name}
+                  </SelectItem>
+                ))}
               </SelectContent>
             </Select>
           </div>
@@ -312,11 +493,21 @@ function FrameUploadForm({
 function FrameList({
   frames,
   adminKey,
+  filterLayout,
+  filterTopic,
+  onFilterLayoutChange,
+  onFilterTopicChange,
+  topics,
   onEdit,
   onRefresh,
 }: {
   frames: OverlayFrame[];
   adminKey: string;
+  filterLayout: string;
+  filterTopic: string;
+  onFilterLayoutChange: (v: string) => void;
+  onFilterTopicChange: (v: string) => void;
+  topics: Topic[];
   onEdit: (frame: OverlayFrame) => void;
   onRefresh: () => void;
 }) {
@@ -346,72 +537,105 @@ function FrameList({
     }
   };
 
-  if (frames.length === 0) {
-    return (
-      <Card>
-        <CardContent className="py-12 text-center text-gray-500">
-          <p>Chưa có frame nào</p>
-          <p className="text-sm mt-1">Upload frame đầu tiên để bắt đầu!</p>
-        </CardContent>
-      </Card>
-    );
-  }
+  // Filter frames
+  const filteredFrames = frames.filter((frame) => {
+    const matchLayout = filterLayout === "all" || frame.layout === filterLayout;
+    const matchTopic = filterTopic === "all" || frame.category === filterTopic;
+    return matchLayout && matchTopic;
+  });
 
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Danh sách Frame ({frames.length})</CardTitle>
+        <CardTitle className="flex items-center justify-between flex-wrap gap-2">
+          <span>Danh sách Frame ({filteredFrames.length})</span>
+          <div className="flex gap-2">
+            {/* Layout Filter */}
+            <Select value={filterLayout} onValueChange={onFilterLayoutChange}>
+              <SelectTrigger className="w-32" data-testid="filter-layout">
+                <SelectValue placeholder="Layout" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">Tất cả Layout</SelectItem>
+                <SelectItem value="1x2">1x2</SelectItem>
+                <SelectItem value="1x3">1x3</SelectItem>
+                <SelectItem value="1x4">1x4</SelectItem>
+                <SelectItem value="2x2">2x2</SelectItem>
+              </SelectContent>
+            </Select>
+            {/* Topic Filter */}
+            <Select value={filterTopic} onValueChange={onFilterTopicChange}>
+              <SelectTrigger className="w-40" data-testid="filter-topic">
+                <SelectValue placeholder="Danh mục" />
+              </SelectTrigger>
+              <SelectContent>
+                {topics.map((topic) => (
+                  <SelectItem key={topic.id} value={topic.id}>
+                    {topic.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+        </CardTitle>
       </CardHeader>
       <CardContent>
-        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
-          {frames.map((frame) => (
-            <div
-              key={frame.id}
-              className="border rounded-lg overflow-hidden bg-white"
-              data-testid={`frame-item-${frame.id}`}
-            >
-              <div className="aspect-[3/4] bg-gray-100 relative">
-                <img
-                  src={frame.imageUrl}
-                  alt={frame.name}
-                  className="w-full h-full object-contain"
-                />
-                <div className="absolute top-2 right-2 flex gap-1">
-                  <Button
-                    size="icon"
-                    variant="outline"
-                    className="w-8 h-8 bg-white/80"
-                    onClick={() => onEdit(frame)}
-                    data-testid={`button-edit-${frame.id}`}
-                  >
-                    <Edit className="w-4 h-4" />
-                  </Button>
-                  <Button
-                    size="icon"
-                    variant="outline"
-                    className="w-8 h-8 bg-white/80 text-red-500"
-                    onClick={() => handleDelete(frame)}
-                    disabled={deleting === frame.id}
-                    data-testid={`button-delete-${frame.id}`}
-                  >
-                    <Trash2 className="w-4 h-4" />
-                  </Button>
+        {filteredFrames.length === 0 ? (
+          <div className="py-12 text-center text-gray-500">
+            <p>Không tìm thấy frame nào</p>
+            <p className="text-sm mt-1">Thử thay đổi bộ lọc hoặc upload frame mới</p>
+          </div>
+        ) : (
+          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+            {filteredFrames.map((frame) => (
+              <div
+                key={frame.id}
+                className="border rounded-lg overflow-hidden bg-white hover-elevate"
+                data-testid={`frame-item-${frame.id}`}
+              >
+                <div className="aspect-[3/4] bg-gray-100 relative">
+                  <img
+                    src={frame.imageUrl}
+                    alt={frame.name}
+                    className="w-full h-full object-contain"
+                  />
+                  <div className="absolute top-2 right-2 flex gap-1">
+                    <Button
+                      size="icon"
+                      variant="outline"
+                      className="w-8 h-8 bg-white/80"
+                      onClick={() => onEdit(frame)}
+                      data-testid={`button-edit-${frame.id}`}
+                    >
+                      <Edit className="w-4 h-4" />
+                    </Button>
+                    <Button
+                      size="icon"
+                      variant="outline"
+                      className="w-8 h-8 bg-white/80 text-red-500"
+                      onClick={() => handleDelete(frame)}
+                      disabled={deleting === frame.id}
+                      data-testid={`button-delete-${frame.id}`}
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </Button>
+                  </div>
+                </div>
+                <div className="p-3">
+                  <p className="font-medium text-sm truncate">{frame.name}</p>
+                  <div className="flex gap-1 mt-1 flex-wrap">
+                    <Badge variant="secondary" className="text-xs">
+                      {frame.layout}
+                    </Badge>
+                    <Badge variant="outline" className="text-xs">
+                      {frame.topicName || frame.category}
+                    </Badge>
+                  </div>
                 </div>
               </div>
-              <div className="p-3">
-                <p className="font-medium text-sm truncate">{frame.name}</p>
-                <div className="flex gap-1 mt-1">
-                  <span className="text-xs px-2 py-0.5 bg-pink-100 text-pink-700 rounded">
-                    {frame.layout}
-                  </span>
-                  <span className="text-xs px-2 py-0.5 bg-gray-100 text-gray-600 rounded">
-                    {frame.category}
-                  </span>
-                </div>
-              </div>
-            </div>
-          ))}
-        </div>
+            ))}
+          </div>
+        )}
       </CardContent>
     </Card>
   );
@@ -423,19 +647,24 @@ function FrameList({
 export default function AdminPage() {
   const [adminKey, setAdminKey] = useState<string | null>(null);
   const [frames, setFrames] = useState<OverlayFrame[]>([]);
+  const [topics, setTopics] = useState<Topic[]>([]);
   const [editingFrame, setEditingFrame] = useState<OverlayFrame | null>(null);
   const [loading, setLoading] = useState(false);
+  const [filterLayout, setFilterLayout] = useState("all");
+  const [filterTopic, setFilterTopic] = useState("all");
 
-  const fetchFrames = useCallback(async () => {
+  const fetchData = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await fetch("/api/admin/frames");
-      if (res.ok) {
-        const data = await res.json();
-        setFrames(data);
-      }
+      const [framesRes, topicsRes] = await Promise.all([
+        fetch("/api/admin/frames"),
+        fetch("/api/admin/topics"),
+      ]);
+      
+      if (framesRes.ok) setFrames(await framesRes.json());
+      if (topicsRes.ok) setTopics(await topicsRes.json());
     } catch (error) {
-      console.error("Error fetching frames:", error);
+      console.error("Error fetching data:", error);
     } finally {
       setLoading(false);
     }
@@ -443,13 +672,14 @@ export default function AdminPage() {
 
   useEffect(() => {
     if (adminKey) {
-      fetchFrames();
+      fetchData();
     }
-  }, [adminKey, fetchFrames]);
+  }, [adminKey, fetchData]);
 
   const handleLogout = () => {
     setAdminKey(null);
     setFrames([]);
+    setTopics([]);
     setEditingFrame(null);
   };
 
@@ -468,7 +698,7 @@ export default function AdminPage() {
             </div>
             <div>
               <h1 className="font-bold text-lg">Admin Dashboard</h1>
-              <p className="text-xs text-gray-500">Quản lý Frame PhotoBooth</p>
+              <p className="text-xs text-gray-500">Quản lý Frame & Danh mục</p>
             </div>
           </div>
           <Button variant="outline" onClick={handleLogout} data-testid="button-logout">
@@ -479,38 +709,65 @@ export default function AdminPage() {
 
       {/* Main Content */}
       <main className="max-w-7xl mx-auto px-4 py-8">
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          {/* Upload Form */}
-          <div className="lg:col-span-1">
-            <FrameUploadForm
-              adminKey={adminKey}
-              editingFrame={editingFrame}
-              onSuccess={() => {
-                fetchFrames();
-                setEditingFrame(null);
-              }}
-              onCancel={editingFrame ? () => setEditingFrame(null) : undefined}
-            />
-          </div>
+        <Tabs defaultValue="frames" className="space-y-6">
+          <TabsList>
+            <TabsTrigger value="frames" data-testid="tab-frames">Quản lý Frame</TabsTrigger>
+            <TabsTrigger value="topics" data-testid="tab-topics">Quản lý Danh mục</TabsTrigger>
+          </TabsList>
 
-          {/* Frame List */}
-          <div className="lg:col-span-2">
-            {loading ? (
-              <Card>
-                <CardContent className="py-12 text-center">
-                  <p className="text-gray-500">Đang tải...</p>
-                </CardContent>
-              </Card>
-            ) : (
-              <FrameList
-                frames={frames}
+          {/* Frames Tab */}
+          <TabsContent value="frames">
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+              {/* Upload Form */}
+              <div className="lg:col-span-1">
+                <FrameUploadForm
+                  adminKey={adminKey}
+                  topics={topics}
+                  editingFrame={editingFrame}
+                  onSuccess={() => {
+                    fetchData();
+                    setEditingFrame(null);
+                  }}
+                  onCancel={editingFrame ? () => setEditingFrame(null) : undefined}
+                />
+              </div>
+
+              {/* Frame List */}
+              <div className="lg:col-span-2">
+                {loading ? (
+                  <Card>
+                    <CardContent className="py-12 text-center">
+                      <p className="text-gray-500">Đang tải...</p>
+                    </CardContent>
+                  </Card>
+                ) : (
+                  <FrameList
+                    frames={frames}
+                    adminKey={adminKey}
+                    filterLayout={filterLayout}
+                    filterTopic={filterTopic}
+                    onFilterLayoutChange={setFilterLayout}
+                    onFilterTopicChange={setFilterTopic}
+                    topics={topics}
+                    onEdit={setEditingFrame}
+                    onRefresh={fetchData}
+                  />
+                )}
+              </div>
+            </div>
+          </TabsContent>
+
+          {/* Topics Tab */}
+          <TabsContent value="topics">
+            <div className="max-w-xl">
+              <TopicManager
                 adminKey={adminKey}
-                onEdit={setEditingFrame}
-                onRefresh={fetchFrames}
+                topics={topics}
+                onRefresh={fetchData}
               />
-            )}
-          </div>
-        </div>
+            </div>
+          </TabsContent>
+        </Tabs>
       </main>
     </div>
   );

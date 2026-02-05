@@ -34,13 +34,51 @@ export async function registerRoutes(
     res.json(frames);
   });
 
-  // Get custom uploaded frames (public endpoint)
-  app.get("/api/custom-frames", async (_req, res) => {
+  // Get custom uploaded frames (public endpoint with filtering)
+  app.get("/api/custom-frames", async (req, res) => {
     try {
       const fs = await import("fs/promises");
       const path = await import("path");
+      const { layout, topic } = req.query;
+      
       const framesFile = path.join(process.cwd(), "data", "frames.json");
-      const data = await fs.readFile(framesFile, "utf-8");
+      const topicsFile = path.join(process.cwd(), "data", "topics.json");
+      
+      let frames = JSON.parse(await fs.readFile(framesFile, "utf-8"));
+      let topics = [];
+      try {
+        topics = JSON.parse(await fs.readFile(topicsFile, "utf-8"));
+      } catch { topics = []; }
+
+      // Add topic name to frames
+      frames = frames.map((frame: any) => ({
+        ...frame,
+        topicName: topics.find((t: any) => t.id === frame.category)?.name || frame.category,
+      }));
+
+      // Filter by layout
+      if (layout && layout !== "all") {
+        frames = frames.filter((f: any) => f.layout === layout);
+      }
+
+      // Filter by topic
+      if (topic && topic !== "all") {
+        frames = frames.filter((f: any) => f.category === topic);
+      }
+
+      res.json(frames);
+    } catch {
+      res.json([]);
+    }
+  });
+
+  // Get all topics (public endpoint)
+  app.get("/api/topics", async (_req, res) => {
+    try {
+      const fs = await import("fs/promises");
+      const path = await import("path");
+      const topicsFile = path.join(process.cwd(), "data", "topics.json");
+      const data = await fs.readFile(topicsFile, "utf-8");
       res.json(JSON.parse(data));
     } catch {
       res.json([]);
