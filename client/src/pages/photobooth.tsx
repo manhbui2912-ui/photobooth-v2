@@ -1,5 +1,5 @@
 import { useState, useRef, useCallback, useEffect, useMemo } from "react";
-import { Camera, RotateCcw, Download, Upload, Image, Hand, RefreshCw } from "lucide-react";
+import { Camera, RotateCcw, Download, Upload, Image, Hand, RefreshCw, Frame } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -12,6 +12,7 @@ import EffectsSelector from "@/components/photobooth/effects-selector";
 import FrameSelector from "@/components/photobooth/frame-selector";
 import FrameLibrary from "@/components/photobooth/frame-library";
 import FramePicker from "@/components/photobooth/frame-picker";
+import CaptureFrameSelector from "@/components/photobooth/capture-frame-selector";
 import ImageCropper from "@/components/photobooth/image-cropper";
 import CountdownOverlay from "@/components/photobooth/countdown-overlay";
 import { useToast } from "@/hooks/use-toast";
@@ -36,6 +37,11 @@ export default function PhotoboothPage() {
   const [cropperImage, setCropperImage] = useState<string | null>(null);
   const [cropperIndex, setCropperIndex] = useState<number>(0);
   const [showCropper, setShowCropper] = useState(false);
+  
+  // Capture frame overlay state (Hỗ Trợ Chụp)
+  const [captureOverlayFrame, setCaptureOverlayFrame] = useState<OverlayFrame | null>(null);
+  const [showCaptureFrameSelector, setShowCaptureFrameSelector] = useState(false);
+  const [captureFrames, setCaptureFrames] = useState<OverlayFrame[]>([]);
   
   const cameraRef = useRef<{ capturePhoto: () => string | null }>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -258,6 +264,10 @@ export default function PhotoboothPage() {
               if (newLayout && photos.length > newLayout.photoCount) {
                 setPhotos(photos.slice(0, newLayout.photoCount));
               }
+              // Clear capture overlay frame when layout changes (frames are layout-specific)
+              if (captureOverlayFrame && captureOverlayFrame.layout !== value) {
+                setCaptureOverlayFrame(null);
+              }
             }}>
               <SelectTrigger className="w-[130px] bg-white border-pink-200" data-testid="select-layout">
                 <SelectValue />
@@ -284,14 +294,23 @@ export default function PhotoboothPage() {
             </Select>
           </div>
 
-          <Button
-            variant="default"
-            onClick={() => setShowFramePicker(true)}
-            className="bg-pink-500 text-white border-pink-600"
-            data-testid="button-view-frames"
-          >
-            Xem Khung
-          </Button>
+          <div className="flex items-center gap-2">
+            <span className="text-gray-600 text-sm font-medium">Hỗ Trợ Chụp</span>
+            <Button
+              variant="default"
+              onClick={() => setShowCaptureFrameSelector(true)}
+              className="bg-pink-500 text-white border-pink-600"
+              data-testid="button-capture-frame"
+            >
+              <Frame className="w-4 h-4 mr-1" />
+              Chọn Khung
+            </Button>
+            {captureOverlayFrame && (
+              <Badge className="bg-green-100 text-green-700 border-green-300">
+                {captureOverlayFrame.name}
+              </Badge>
+            )}
+          </div>
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
@@ -309,9 +328,19 @@ export default function PhotoboothPage() {
                 {countdown !== null && (
                   <CountdownOverlay count={countdown} />
                 )}
+                {/* Capture frame overlay - helps align shots */}
+                {captureOverlayFrame && captureOverlayFrame.imageUrl && (
+                  <div className="absolute inset-0 pointer-events-none z-10">
+                    <img
+                      src={captureOverlayFrame.imageUrl}
+                      alt="Frame overlay"
+                      className="w-full h-full object-contain opacity-70"
+                    />
+                  </div>
+                )}
               </div>
               {/* Photo count badge */}
-              <div className="absolute bottom-4 left-1/2 -translate-x-1/2">
+              <div className="absolute bottom-4 left-1/2 -translate-x-1/2 z-20">
                 <Badge className="bg-pink-500/80 text-white px-4 py-1 text-sm">
                   Đã Chụp {photos.length}/{maxPhotos}
                 </Badge>
@@ -537,6 +566,17 @@ export default function PhotoboothPage() {
           aspectRatio={currentLayoutConfig.cols === 2 ? 1 : 4 / 3}
         />
       )}
+
+      {/* Capture Frame Selector Dialog (Hỗ Trợ Chụp) */}
+      <CaptureFrameSelector
+        open={showCaptureFrameSelector}
+        onOpenChange={setShowCaptureFrameSelector}
+        selectedFrame={captureOverlayFrame}
+        onSelectFrame={setCaptureOverlayFrame}
+        onUploadFrame={(frame) => setCaptureFrames(prev => [...prev, frame])}
+        customFrames={captureFrames}
+        currentLayout={selectedLayout}
+      />
     </div>
   );
 }
