@@ -27,12 +27,16 @@ const freeTools = [
   { label: "Nén ảnh", href: "/tools/compress" },
 ];
 
-export function AppSidebar() {
+interface AppSidebarProps {
+  side?: "left" | "right";
+}
+
+export function AppSidebar({ side = "left" }: AppSidebarProps) {
   const [location] = useLocation();
   const [showFreeTools, setShowFreeTools] = useState(false);
 
   return (
-    <Sidebar className="border-r-0">
+    <Sidebar side={side} className={side === "right" ? "border-l-0" : "border-r-0"}>
       <SidebarHeader className="p-4">
       </SidebarHeader>
 

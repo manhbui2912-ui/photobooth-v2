@@ -309,8 +309,84 @@ export default function PhotoboothPage() {
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 md:gap-6">
-          {/* Left Panel - Camera & Controls */}
-          <div className="lg:col-span-7 space-y-4">
+          {/* Left Panel - Photo Strip Preview (shown first on mobile, left on desktop) */}
+          <div className="lg:col-span-5 lg:order-1 order-2 space-y-4">
+            <Card className="p-3 md:p-6 bg-white/80 backdrop-blur-sm border-pink-100">
+              <div className="flex items-center justify-between mb-3 md:mb-4 flex-wrap gap-2">
+                <h2 className="text-base md:text-lg font-semibold text-gray-800">Ảnh ({photos.length}/{maxPhotos})</h2>
+                <div className="flex gap-1 md:gap-2 flex-wrap">
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={handleRetake}
+                    disabled={photos.length === 0}
+                    className="text-gray-600 text-xs md:text-sm h-8"
+                    data-testid="button-retake"
+                  >
+                    <RotateCcw className="w-3 h-3 md:w-4 md:h-4 mr-1" />
+                    <span className="hidden sm:inline">Chụp lại</span>
+                  </Button>
+                  {photos.length >= maxPhotos && (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => setShowFramePicker(true)}
+                      className="border-pink-400 text-pink-600 text-xs md:text-sm h-8"
+                      data-testid="button-choose-frame"
+                    >
+                      <Image className="w-3 h-3 md:w-4 md:h-4 mr-1" />
+                      Chọn khung
+                    </Button>
+                  )}
+                  <Button
+                    size="sm"
+                    onClick={handleDownload}
+                    disabled={photos.length === 0 || isDownloading}
+                    className="bg-gradient-to-r from-pink-500 to-pink-400 text-xs md:text-sm h-8"
+                    data-testid="button-download"
+                  >
+                    {isDownloading ? (
+                      <>
+                        <div className="w-3 h-3 md:w-4 md:h-4 mr-1 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                        <span className="hidden sm:inline">Đang tạo...</span>
+                      </>
+                    ) : (
+                      <>
+                        <Download className="w-3 h-3 md:w-4 md:h-4 mr-1" />
+                        <span className="hidden sm:inline">Tải xuống</span>
+                      </>
+                    )}
+                  </Button>
+                </div>
+              </div>
+
+              <PhotoStrip
+                photos={photos}
+                maxPhotos={maxPhotos}
+                filter={currentFilter.cssFilter}
+                effects={selectedEffects}
+                frame={currentFrame}
+                overlayFrame={selectedOverlayFrame}
+                layout={currentLayoutConfig}
+                onUpload={handleUpload}
+                onRemove={removePhoto}
+              />
+            </Card>
+
+            {/* Tips - Hidden on mobile */}
+            <Card className="hidden md:block p-4 bg-gradient-to-r from-pink-100 to-pink-50 border-pink-200">
+              <h3 className="text-sm font-medium text-gray-700 mb-2">Mẹo chụp đẹp</h3>
+              <ul className="text-xs text-gray-500 space-y-1">
+                <li>• Đảm bảo ánh sáng tốt, tránh ngược sáng</li>
+                <li>• Giữ camera ổn định khi chụp</li>
+                <li>• Thử các filter và hiệu ứng khác nhau</li>
+                <li>• Có thể upload ảnh từ thư viện</li>
+              </ul>
+            </Card>
+          </div>
+
+          {/* Right Panel - Camera & Controls */}
+          <div className="lg:col-span-7 lg:order-2 order-1 space-y-4">
             {/* Camera View */}
             <Card className="overflow-hidden bg-gray-900 border-pink-200 relative">
               <div className="relative aspect-[4/3]">
@@ -499,81 +575,6 @@ export default function PhotoboothPage() {
             </Card>
           </div>
 
-          {/* Right Panel - Photo Strip Preview */}
-          <div className="lg:col-span-5 space-y-4">
-            <Card className="p-3 md:p-6 bg-white/80 backdrop-blur-sm border-pink-100">
-              <div className="flex items-center justify-between mb-3 md:mb-4 flex-wrap gap-2">
-                <h2 className="text-base md:text-lg font-semibold text-gray-800">Ảnh ({photos.length}/{maxPhotos})</h2>
-                <div className="flex gap-1 md:gap-2 flex-wrap">
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={handleRetake}
-                    disabled={photos.length === 0}
-                    className="text-gray-600 text-xs md:text-sm h-8"
-                    data-testid="button-retake"
-                  >
-                    <RotateCcw className="w-3 h-3 md:w-4 md:h-4 mr-1" />
-                    <span className="hidden sm:inline">Chụp lại</span>
-                  </Button>
-                  {photos.length >= maxPhotos && (
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      onClick={() => setShowFramePicker(true)}
-                      className="border-pink-400 text-pink-600 text-xs md:text-sm h-8"
-                      data-testid="button-choose-frame"
-                    >
-                      <Image className="w-3 h-3 md:w-4 md:h-4 mr-1" />
-                      Chọn khung
-                    </Button>
-                  )}
-                  <Button
-                    size="sm"
-                    onClick={handleDownload}
-                    disabled={photos.length === 0 || isDownloading}
-                    className="bg-gradient-to-r from-pink-500 to-pink-400 text-xs md:text-sm h-8"
-                    data-testid="button-download"
-                  >
-                    {isDownloading ? (
-                      <>
-                        <div className="w-3 h-3 md:w-4 md:h-4 mr-1 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                        <span className="hidden sm:inline">Đang tạo...</span>
-                      </>
-                    ) : (
-                      <>
-                        <Download className="w-3 h-3 md:w-4 md:h-4 mr-1" />
-                        <span className="hidden sm:inline">Tải xuống</span>
-                      </>
-                    )}
-                  </Button>
-                </div>
-              </div>
-
-              <PhotoStrip
-                photos={photos}
-                maxPhotos={maxPhotos}
-                filter={currentFilter.cssFilter}
-                effects={selectedEffects}
-                frame={currentFrame}
-                overlayFrame={selectedOverlayFrame}
-                layout={currentLayoutConfig}
-                onUpload={handleUpload}
-                onRemove={removePhoto}
-              />
-            </Card>
-
-            {/* Tips - Hidden on mobile */}
-            <Card className="hidden md:block p-4 bg-gradient-to-r from-pink-100 to-pink-50 border-pink-200">
-              <h3 className="text-sm font-medium text-gray-700 mb-2">Mẹo chụp đẹp</h3>
-              <ul className="text-xs text-gray-500 space-y-1">
-                <li>• Đảm bảo ánh sáng tốt, tránh ngược sáng</li>
-                <li>• Giữ camera ổn định khi chụp</li>
-                <li>• Thử các filter và hiệu ứng khác nhau</li>
-                <li>• Có thể upload ảnh từ thư viện</li>
-              </ul>
-            </Card>
-          </div>
         </div>
 
         {/* Mobile: Floating Action Bar for frames when photos complete */}
