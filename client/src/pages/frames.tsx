@@ -1,10 +1,11 @@
 import { useState, useMemo } from "react";
-import { Search, Sparkles, Eye } from "lucide-react";
+import { Search, Sparkles, Eye, Star } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
+import { Badge } from "@/components/ui/badge";
 import { type OverlayFrame, type Topic, type SiteSettings } from "@shared/schema";
 import kpopPurpleFrame from "@/assets/frames/kpop-purple-1x4.png";
 
@@ -96,17 +97,27 @@ export default function FramesPage() {
 
   const previewImageUrl = settings?.framePreview?.imageUrl || "";
 
-  // Combine default frames with custom frames from API
+  // Combine default frames with custom frames from API (only active frames)
   const allFrames = useMemo(() => {
-    return [...defaultFrames, ...customFrames];
+    // Filter custom frames to only include active ones
+    const activeCustomFrames = customFrames.filter(f => f.isActive !== false);
+    return [...defaultFrames, ...activeCustomFrames];
   }, [customFrames]);
 
   const filteredFrames = useMemo(() => {
-    return allFrames.filter((frame) => {
+    const filtered = allFrames.filter((frame) => {
       const matchesSearch = frame.name.toLowerCase().includes(searchQuery.toLowerCase());
       const matchesLayout = selectedLayout === "all" || frame.layout === selectedLayout;
       const matchesTopic = selectedTopic === "all" || frame.category === selectedTopic;
       return matchesSearch && matchesLayout && matchesTopic;
+    });
+    
+    // Sort: Featured frames first, then by name
+    return filtered.sort((a, b) => {
+      const aFeatured = a.isFeatured ? 1 : 0;
+      const bFeatured = b.isFeatured ? 1 : 0;
+      if (bFeatured !== aFeatured) return bFeatured - aFeatured;
+      return a.name.localeCompare(b.name);
     });
   }, [allFrames, searchQuery, selectedLayout, selectedTopic]);
 
@@ -192,9 +203,18 @@ export default function FramesPage() {
             {filteredFrames.map((frame) => (
               <div
                 key={frame.id}
-                className="bg-white rounded-xl border-2 border-pink-200 p-3 hover:border-pink-400 hover:shadow-lg transition-all"
+                className="bg-white rounded-xl border-2 border-pink-200 p-3 hover:border-pink-400 hover:shadow-lg transition-all relative"
                 data-testid={`frame-card-${frame.id}`}
               >
+                {/* Featured Badge */}
+                {frame.isFeatured && (
+                  <div className="absolute -top-2 -left-2 z-10">
+                    <Badge className="bg-yellow-400 text-yellow-900 text-xs shadow-md">
+                      <Star className="w-3 h-3 mr-1" /> Nổi bật
+                    </Badge>
+                  </div>
+                )}
+                
                 {/* Frame Preview Area - Chỉ hiển thị preview với ảnh mẫu */}
                 <div 
                   className="aspect-[3/4] bg-gray-100 rounded-lg overflow-hidden cursor-pointer hover:opacity-80 transition-opacity relative mb-3"

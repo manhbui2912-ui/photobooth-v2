@@ -6,6 +6,8 @@
     "type": "overlay",
     "layout": "1x4",
     "category": "amazing",
-    "topicName": "Frame Amazing ⭐"
+    "topicName": "Frame Amazing ⭐",
+    "isActive": true,
+    "isFeatured": false
   }
 ]
