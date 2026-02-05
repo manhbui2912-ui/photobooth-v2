@@ -1,9 +1,9 @@
 import { useState, useRef, useCallback, useEffect, useMemo } from "react";
-import { Camera, RotateCcw, Download, Upload, Timer, Image, Sparkles, Grid } from "lucide-react";
+import { Camera, RotateCcw, Download, Upload, Image, Hand, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { filters, effects, frames, basicFrames, layouts, type FilterId, type EffectId, type FrameId, type OverlayFrame, type LayoutId } from "@shared/schema";
 import CameraView from "@/components/photobooth/camera-view";
 import PhotoStrip from "@/components/photobooth/photo-strip";
@@ -12,7 +12,6 @@ import EffectsSelector from "@/components/photobooth/effects-selector";
 import FrameSelector from "@/components/photobooth/frame-selector";
 import FrameLibrary from "@/components/photobooth/frame-library";
 import FramePicker from "@/components/photobooth/frame-picker";
-import LayoutSelector from "@/components/photobooth/layout-selector";
 import ImageCropper from "@/components/photobooth/image-cropper";
 import CountdownOverlay from "@/components/photobooth/countdown-overlay";
 import { useToast } from "@/hooks/use-toast";
@@ -217,8 +216,8 @@ export default function PhotoboothPage() {
     setSelectedOverlayFrame(frame);
   }, []);
 
-  // Show Frame Picker view when all photos are captured
-  if (showFramePicker && photos.length >= maxPhotos) {
+  // Show Frame Picker view - allow viewing frames anytime
+  if (showFramePicker) {
     return (
       <FramePicker
         photos={photos}
@@ -249,11 +248,57 @@ export default function PhotoboothPage() {
       />
 
       <main className="p-6">
+        {/* Top Header - Layout, Countdown, Frame Button */}
+        <div className="flex flex-wrap items-center gap-4 mb-6">
+          <div className="flex items-center gap-2">
+            <span className="text-gray-600 text-sm font-medium">Layout Ảnh</span>
+            <Select value={selectedLayout} onValueChange={(value: LayoutId) => {
+              setSelectedLayout(value);
+              const newLayout = layouts.find(l => l.id === value);
+              if (newLayout && photos.length > newLayout.photoCount) {
+                setPhotos(photos.slice(0, newLayout.photoCount));
+              }
+            }}>
+              <SelectTrigger className="w-[130px] bg-white border-pink-200" data-testid="select-layout">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {layouts.map(layout => (
+                  <SelectItem key={layout.id} value={layout.id}>{layout.name}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <span className="text-gray-600 text-sm font-medium">Đếm Ngược</span>
+            <Select value={countdownDuration.toString()} onValueChange={(value) => setCountdownDuration(parseInt(value))}>
+              <SelectTrigger className="w-[80px] bg-white border-pink-200" data-testid="select-countdown">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="3">3s</SelectItem>
+                <SelectItem value="5">5s</SelectItem>
+                <SelectItem value="8">8s</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+
+          <Button
+            variant="default"
+            onClick={() => setShowFramePicker(true)}
+            className="bg-pink-500 text-white border-pink-600"
+            data-testid="button-view-frames"
+          >
+            Xem Khung
+          </Button>
+        </div>
+
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
           {/* Left Panel - Camera & Controls */}
           <div className="lg:col-span-7 space-y-4">
             {/* Camera View */}
-            <Card className="overflow-hidden bg-gray-900 border-pink-200">
+            <Card className="overflow-hidden bg-gray-900 border-pink-200 relative">
               <div className="relative aspect-[4/3]">
                 <CameraView 
                   ref={cameraRef}
@@ -265,60 +310,94 @@ export default function PhotoboothPage() {
                   <CountdownOverlay count={countdown} />
                 )}
               </div>
+              {/* Photo count badge */}
+              <div className="absolute bottom-4 left-1/2 -translate-x-1/2">
+                <Badge className="bg-pink-500/80 text-white px-4 py-1 text-sm">
+                  Đã Chụp {photos.length}/{maxPhotos}
+                </Badge>
+              </div>
             </Card>
 
-            {/* Capture Controls */}
-            <div className="flex items-center justify-center gap-4">
-              <Button
-                variant={autoMode ? "default" : "outline"}
-                size="lg"
-                onClick={() => setAutoMode(!autoMode)}
-                className={autoMode ? "bg-pink-100 text-pink-700 border-pink-200" : "border-pink-200 text-gray-600"}
-                data-testid="button-auto-mode"
-              >
-                <Timer className="w-4 h-4 mr-2" />
-                {autoMode ? "AUTO" : "Manual"}
-              </Button>
+            {/* Capture Controls - Circle Buttons */}
+            <div className="flex items-center justify-center gap-6">
+              {/* Manual Capture Button */}
+              <div className="flex flex-col items-center gap-2">
+                <Button
+                  size="icon"
+                  variant="outline"
+                  onClick={() => {
+                    if (cameraReady && photos.length < maxPhotos) {
+                      capturePhoto();
+                    }
+                  }}
+                  disabled={!cameraReady || photos.length >= maxPhotos}
+                  className="w-16 h-16 rounded-full bg-pink-100 border-2 border-pink-300"
+                  data-testid="button-manual-capture"
+                >
+                  <Hand className="w-7 h-7 text-cyan-500" />
+                </Button>
+                <span className="text-gray-600 text-sm font-medium">Chụp tay</span>
+              </div>
 
-              <Button
-                size="lg"
-                onClick={startCountdown}
-                disabled={!cameraReady || photos.length >= maxPhotos || isCapturing}
-                className="bg-gradient-to-r from-pink-500 to-pink-400 hover:from-pink-600 hover:to-pink-500 text-white px-8 py-6 text-lg font-semibold shadow-lg shadow-pink-500/30"
-                data-testid="button-capture"
-              >
-                <Camera className="w-5 h-5 mr-2" />
-                Chụp ({countdownDuration}s)
-              </Button>
+              {/* Auto Capture Button - Also toggles auto mode on long press or click */}
+              <div className="flex flex-col items-center gap-2">
+                <Button
+                  size="icon"
+                  onClick={() => {
+                    setAutoMode(true);
+                    startCountdown();
+                  }}
+                  disabled={!cameraReady || photos.length >= maxPhotos || isCapturing}
+                  className={`w-20 h-20 rounded-full shadow-lg ${
+                    autoMode 
+                      ? "bg-gradient-to-br from-pink-400 to-orange-300" 
+                      : "bg-gradient-to-br from-pink-400 to-pink-300"
+                  }`}
+                  data-testid="button-capture"
+                >
+                  <div className="bg-white/90 w-12 h-12 rounded-lg flex items-center justify-center">
+                    <Camera className="w-6 h-6 text-gray-700" />
+                  </div>
+                </Button>
+                <Button 
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setAutoMode(!autoMode)}
+                  disabled={!cameraReady || photos.length >= maxPhotos}
+                  className={`text-sm font-bold ${autoMode ? "text-orange-500" : "text-pink-600"}`}
+                  data-testid="button-toggle-auto"
+                >
+                  {autoMode ? "AUTO ON" : "AUTO"}
+                </Button>
+              </div>
 
+              {/* Retake Button */}
+              <div className="flex flex-col items-center gap-2">
+                <Button
+                  size="icon"
+                  variant="outline"
+                  onClick={handleRetake}
+                  disabled={photos.length === 0}
+                  className="w-16 h-16 rounded-full bg-pink-100 border-2 border-pink-300"
+                  data-testid="button-retake-circle"
+                >
+                  <RefreshCw className="w-7 h-7 text-green-500" />
+                </Button>
+                <span className="text-gray-600 text-sm font-medium">Chụp lại</span>
+              </div>
+            </div>
+
+            {/* Upload Button */}
+            <div className="flex justify-center">
               <Button
-                variant="outline"
-                size="lg"
+                variant="secondary"
                 onClick={() => handleUpload(photos.length)}
                 disabled={photos.length >= maxPhotos}
-                className="border-pink-200 text-gray-600"
                 data-testid="button-upload"
               >
                 <Upload className="w-4 h-4 mr-2" />
-                Tải lên
+                Tải ảnh lên
               </Button>
-            </div>
-
-            {/* Countdown Duration */}
-            <div className="flex items-center justify-center gap-2">
-              <span className="text-gray-500 text-sm">Đếm ngược:</span>
-              {[3, 5, 10].map(duration => (
-                <Button
-                  key={duration}
-                  variant={countdownDuration === duration ? "secondary" : "ghost"}
-                  size="sm"
-                  onClick={() => setCountdownDuration(duration)}
-                  className={countdownDuration === duration ? "bg-pink-100 text-pink-700" : "text-gray-600"}
-                  data-testid={`button-countdown-${duration}`}
-                >
-                  {duration}s
-                </Button>
-              ))}
             </div>
 
             {/* Filters & Effects Panel - Compact Style */}
@@ -334,63 +413,40 @@ export default function PhotoboothPage() {
               />
             </Card>
 
-            {/* Layout & Frames Tabs */}
-            <Tabs defaultValue="layout" className="w-full">
-              <TabsList className="w-full bg-white/80 border border-pink-100">
-                <TabsTrigger value="layout" className="flex-1 text-gray-600 data-[state=active]:bg-pink-100 data-[state=active]:text-pink-700" data-testid="tab-layout">
-                  <Grid className="w-4 h-4 mr-2" />
-                  Layout
-                </TabsTrigger>
-                <TabsTrigger value="frames" className="flex-1 text-gray-600 data-[state=active]:bg-pink-100 data-[state=active]:text-pink-700" data-testid="tab-frames">
-                  <Image className="w-4 h-4 mr-2" />
-                  Khung
-                </TabsTrigger>
-              </TabsList>
-
-              <TabsContent value="layout" className="mt-4">
-                <LayoutSelector
-                  selected={selectedLayout}
-                  onSelect={(id) => {
-                    setSelectedLayout(id);
-                    // Clear photos if layout changes and has different photo count
-                    const newLayout = layouts.find(l => l.id === id);
-                    if (newLayout && photos.length > newLayout.photoCount) {
-                      setPhotos(photos.slice(0, newLayout.photoCount));
-                    }
+            {/* Frames Panel */}
+            <Card className="p-4 bg-white/80 backdrop-blur-sm border-pink-100">
+              <h3 className="text-sm font-medium text-gray-700 mb-3 flex items-center gap-2">
+                <Image className="w-4 h-4" />
+                Khung ảnh
+              </h3>
+              <div className="space-y-4">
+                <FrameSelector 
+                  selected={selectedFrame}
+                  onSelect={(id: FrameId) => {
+                    setSelectedFrame(id);
+                    setSelectedOverlayFrame(null);
                   }}
                 />
-              </TabsContent>
-
-              <TabsContent value="frames" className="mt-4">
-                <div className="space-y-4">
-                  <FrameSelector 
-                    selected={selectedFrame}
-                    onSelect={(id: FrameId) => {
-                      setSelectedFrame(id);
-                      setSelectedOverlayFrame(null);
-                    }}
-                  />
-                  <FrameLibrary
-                    selectedFrame={selectedFrame}
-                    selectedOverlayFrame={selectedOverlayFrame}
-                    customFrames={customFrames}
-                    onSelectBasicFrame={(id) => {
-                      setSelectedFrame(id);
-                      setSelectedOverlayFrame(null);
-                    }}
-                    onSelectOverlayFrame={setSelectedOverlayFrame}
-                    onUploadFrame={handleUploadFrame}
-                  />
-                  {selectedOverlayFrame && (
+                <FrameLibrary
+                  selectedFrame={selectedFrame}
+                  selectedOverlayFrame={selectedOverlayFrame}
+                  customFrames={customFrames}
+                  onSelectBasicFrame={(id) => {
+                    setSelectedFrame(id);
+                    setSelectedOverlayFrame(null);
+                  }}
+                  onSelectOverlayFrame={setSelectedOverlayFrame}
+                  onUploadFrame={handleUploadFrame}
+                />
+                {selectedOverlayFrame && (
                     <div className="p-3 rounded-lg bg-pink-500/20 border border-pink-500/30">
                       <p className="text-sm text-white/80">
                         Đang dùng overlay: <span className="font-medium text-pink-300">{selectedOverlayFrame.name}</span>
                       </p>
                     </div>
                   )}
-                </div>
-              </TabsContent>
-            </Tabs>
+              </div>
+            </Card>
           </div>
 
           {/* Right Panel - Photo Strip Preview */}
