@@ -1,0 +1,66 @@
+# PhotoBooth Online
+
+## Overview
+
+PhotoBooth Online is a web-based photo strip application that allows users to capture photos using their webcam, apply filters and effects, choose decorative frames, and generate downloadable photo strips. The application is built with a React frontend and Express backend, featuring real-time camera capture with customizable visual enhancements.
+
+## User Preferences
+
+Preferred communication style: Simple, everyday language.
+
+## System Architecture
+
+### Frontend Architecture
+- **Framework**: React 18 with TypeScript
+- **Routing**: Wouter for lightweight client-side routing
+- **State Management**: TanStack React Query for server state, React useState for local state
+- **Styling**: Tailwind CSS with shadcn/ui component library (New York style)
+- **Build Tool**: Vite with hot module replacement
+- **UI Components**: Radix UI primitives wrapped with shadcn/ui styling
+
+### Backend Architecture
+- **Framework**: Express 5 running on Node.js
+- **API Design**: RESTful endpoints prefixed with `/api`
+- **Static Serving**: Built client files served from `dist/public` in production
+- **Development**: Vite middleware integration for HMR during development
+
+### Data Layer
+- **ORM**: Drizzle ORM with PostgreSQL dialect
+- **Schema Definition**: Shared schema in `shared/schema.ts` using Drizzle's pgTable
+- **Validation**: Zod schemas generated via drizzle-zod for type-safe validation
+- **Storage**: In-memory storage implementation (MemStorage) with interface for future database migration
+
+### Build System
+- **Client Build**: Vite bundles React app to `dist/public`
+- **Server Build**: esbuild compiles TypeScript server to `dist/index.cjs`
+- **Shared Code**: `shared/` directory contains schema and types used by both client and server
+- **Path Aliases**: `@/` maps to client src, `@shared/` maps to shared directory
+
+### Key Design Patterns
+- **Monorepo Structure**: Client, server, and shared code in single repository
+- **Type Safety**: End-to-end TypeScript with shared types between frontend and backend
+- **Component-Based UI**: Modular photobooth components (CameraView, PhotoStrip, FilterSelector, etc.)
+- **Canvas Rendering**: Client-side canvas manipulation for photo strip generation with effects
+
+## External Dependencies
+
+### Database
+- **PostgreSQL**: Primary database configured via `DATABASE_URL` environment variable
+- **Drizzle Kit**: Database migrations stored in `./migrations` directory
+- **connect-pg-simple**: PostgreSQL session store for Express sessions
+
+### UI Framework
+- **Radix UI**: Headless UI primitives for accessible components
+- **Framer Motion**: Animation library for countdown overlays and transitions
+- **Lucide React**: Icon library for UI elements
+- **Embla Carousel**: Carousel component for image galleries
+
+### Development Tools
+- **Replit Plugins**: 
+  - `@replit/vite-plugin-runtime-error-modal` for error display
+  - `@replit/vite-plugin-cartographer` and `@replit/vite-plugin-dev-banner` for development experience
+
+### Form Handling
+- **React Hook Form**: Form state management
+- **@hookform/resolvers**: Zod resolver for form validation
+- **zod-validation-error**: Human-readable validation error messages

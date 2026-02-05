@@ -1,8 +1,70 @@
 import { sql } from "drizzle-orm";
-import { pgTable, text, varchar } from "drizzle-orm/pg-core";
+import { pgTable, text, varchar, timestamp, jsonb } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
+// Photo sessions table - stores completed photo strips
+export const photoSessions = pgTable("photo_sessions", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  photos: jsonb("photos").$type<string[]>().notNull().default([]),
+  filter: text("filter").notNull().default("normal"),
+  effects: jsonb("effects").$type<string[]>().notNull().default([]),
+  frame: text("frame").notNull().default("classic"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const insertPhotoSessionSchema = createInsertSchema(photoSessions).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type InsertPhotoSession = z.infer<typeof insertPhotoSessionSchema>;
+export type PhotoSession = typeof photoSessions.$inferSelect;
+
+// Filter types
+export const filters = [
+  { id: "normal", name: "Bình thường", cssFilter: "none" },
+  { id: "mono", name: "Mono (Retro)", cssFilter: "sepia(0.3) contrast(1.1) brightness(1.05)" },
+  { id: "bw", name: "Đen trắng", cssFilter: "grayscale(1)" },
+  { id: "soft", name: "Mềm mại", cssFilter: "brightness(1.1) contrast(0.9) saturate(0.9)" },
+  { id: "dazz-classic", name: "Dazz Classic", cssFilter: "contrast(1.1) saturate(1.2) sepia(0.1)" },
+  { id: "dazz-instant", name: "Dazz Instant", cssFilter: "contrast(0.95) brightness(1.1) saturate(1.3) hue-rotate(5deg)" },
+] as const;
+
+export type FilterId = typeof filters[number]["id"];
+
+// Effect types - icons are Lucide icon names
+export const effects = [
+  { id: "timestamp", name: "TimeStamp", iconName: "Calendar" },
+  { id: "lightleak", name: "Light Leak", iconName: "Sun" },
+  { id: "vignette", name: "Vignette", iconName: "Circle" },
+  { id: "grain", name: "Grain", iconName: "Film" },
+  { id: "chromatic", name: "Chromatic", iconName: "Rainbow" },
+] as const;
+
+export type EffectId = typeof effects[number]["id"];
+
+// Frame types
+export const frames = [
+  { id: "classic", name: "Classic White", borderColor: "#ffffff", borderWidth: 12 },
+  { id: "black", name: "Elegant Black", borderColor: "#1a1a1a", borderWidth: 12 },
+  { id: "pink", name: "Sweet Pink", borderColor: "#ffc0cb", borderWidth: 12 },
+  { id: "vintage", name: "Vintage Cream", borderColor: "#f5f5dc", borderWidth: 14 },
+  { id: "neon", name: "Neon Purple", borderColor: "#9d4edd", borderWidth: 10 },
+  { id: "minimal", name: "Minimal", borderColor: "#f8f8f8", borderWidth: 6 },
+] as const;
+
+export type FrameId = typeof frames[number]["id"];
+
+// Layout types
+export const layouts = [
+  { id: "1x4", name: "1x4 Strips", cols: 1, rows: 4 },
+  { id: "2x2", name: "2x2 Grid", cols: 2, rows: 2 },
+] as const;
+
+export type LayoutId = typeof layouts[number]["id"];
+
+// Users table (keeping original)
 export const users = pgTable("users", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   username: text("username").notNull().unique(),
