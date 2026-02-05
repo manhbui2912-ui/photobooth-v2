@@ -117,3 +117,17 @@ Preferred communication style: Simple, everyday language.
 - **Combined Filtering**: Users can filter by both layout and topic simultaneously
 - **Real-time**: Filtering happens client-side without page reload
 - **Search**: Text search for frame names
+
+### Camera Component
+- **Secure Context Check**: Detects HTTPS/localhost requirement and displays appropriate message
+- **Error Handling**: Distinguishes between permission denied, camera not found, camera in-use, and general errors
+- **Mobile Support**: Applies portrait-leaning resolution constraints on mobile devices
+- **Video Readiness**: Waits for video metadata to load before marking camera as ready
+- **Retry Mechanism**: Allows users to retry camera connection with fallback to simpler constraints
+
+### Responsive Design
+- **Mobile-First**: PhotoBooth page uses compact layout on mobile (smaller buttons, condensed spacing)
+- **Breakpoints**: Uses `md:` prefix for desktop sizing throughout
+- **Floating Action Bar**: Appears on mobile when photos are complete for quick access to frame picker/download
+- **Hidden Elements**: Tips panel and frame picker hidden on mobile to reduce clutter
+- **Adaptive Controls**: Capture buttons scale appropriately (w-12/h-12 mobile vs w-16/h-16 desktop)
