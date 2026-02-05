@@ -84,7 +84,6 @@ export interface SiteSettings {
   };
   createFrameGuide: {
     photopeaUrl: string;
-    canvaProUrl: string;
   };
 }
 

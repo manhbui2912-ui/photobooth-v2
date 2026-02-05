@@ -51,7 +51,6 @@ const DEFAULT_SETTINGS: SiteSettings = {
   },
   createFrameGuide: {
     photopeaUrl: "https://www.photopea.com",
-    canvaProUrl: "https://xgiare.com",
   },
 };
 

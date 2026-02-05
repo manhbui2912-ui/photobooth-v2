@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { ExternalLink, Palette, Download, Wand2, Sparkles, Gift, Grid3X3, LayoutGrid, Layers } from "lucide-react";
+import { ExternalLink, Palette, Download, Wand2, Sparkles, Grid3X3, LayoutGrid, Layers } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import type { SiteSettings } from "@shared/schema";
@@ -51,7 +51,6 @@ export default function CreateFramePage() {
   };
 
   const photopeaUrl = settings?.createFrameGuide?.photopeaUrl || "https://www.photopea.com";
-  const canvaProUrl = settings?.createFrameGuide?.canvaProUrl || "";
 
   return (
     <div className="min-h-screen bg-gradient-to-b from-pink-50 to-white">
@@ -144,30 +143,6 @@ export default function CreateFramePage() {
             </div>
           </Card>
 
-          {/* Canva Pro Promo */}
-          {canvaProUrl && (
-            <Card className="mt-4 p-4 bg-gradient-to-r from-cyan-50 to-blue-50 border-cyan-200">
-              <div className="flex items-start gap-3">
-                <Gift className="w-5 h-5 text-cyan-600 flex-shrink-0 mt-0.5" />
-                <div>
-                  <p className="text-sm text-cyan-800">
-                    <strong>Góc Quảng Cáo ^^ :</strong><br />
-                    Để làm frame thuận tiện và sử dụng kho tài nguyên vô hạn cùng các tính năng PRO, bạn nên có <strong>Canva Pro</strong>. Nếu bạn cần chỗ mua giá rẻ, mình có bán chỉ từ 29.000đ/năm tại{" "}
-                    <a 
-                      href={canvaProUrl} 
-                      target="_blank" 
-                      rel="noopener noreferrer" 
-                      className="text-pink-600 font-semibold hover:underline"
-                      data-testid="link-canva-pro"
-                    >
-                      {canvaProUrl.replace("https://", "").replace("http://", "")}
-                    </a>
-                    .
-                  </p>
-                </div>
-              </div>
-            </Card>
-          )}
         </section>
 
         {/* Step 3: Download & Remove Background */}

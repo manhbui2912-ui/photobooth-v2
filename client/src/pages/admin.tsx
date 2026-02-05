@@ -601,16 +601,6 @@ function SettingsManager({ adminKey }: { adminKey: string }) {
               data-testid="input-photopea-url"
             />
           </div>
-          <div>
-            <Label>Link Quảng Cáo Canva Pro (XGiaRe.Com)</Label>
-            <Input
-              value={settings.createFrameGuide?.canvaProUrl || ""}
-              onChange={(e) => updateCreateFrameGuide("canvaProUrl", e.target.value)}
-              placeholder="https://xgiare.com"
-              className="mt-1"
-              data-testid="input-canvapro-url"
-            />
-          </div>
         </CardContent>
       </Card>
 
