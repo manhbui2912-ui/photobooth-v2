@@ -1,4 +1,4 @@
-import { type EffectId, type OverlayFrame } from "@shared/schema";
+import { type EffectId, type OverlayFrame, type Layout } from "@shared/schema";
 
 interface RenderStripOptions {
   photos: string[];
@@ -9,20 +9,25 @@ interface RenderStripOptions {
     borderWidth: number;
   };
   overlayFrame?: OverlayFrame | null;
+  layout?: Layout;
 }
 
 export async function renderPhotoStrip(options: RenderStripOptions): Promise<string> {
-  const { photos, filter, effects, frame, overlayFrame } = options;
+  const { photos, filter, effects, frame, overlayFrame, layout } = options;
+  
+  // Layout configuration
+  const cols = layout?.cols || 1;
+  const rows = layout?.rows || photos.length;
   
   // Constants for the strip layout
-  const photoWidth = 400;
-  const photoHeight = 300;
+  const photoWidth = cols === 2 ? 200 : 400;
+  const photoHeight = cols === 2 ? 200 : 300;
   const padding = overlayFrame ? 10 : frame.borderWidth;
   const gap = 8;
   
-  // Calculate canvas dimensions
-  const canvasWidth = photoWidth + (padding * 2);
-  const canvasHeight = (photoHeight * photos.length) + (gap * (photos.length - 1)) + (padding * 2) + (overlayFrame ? 0 : 60); // Extra for branding when no overlay
+  // Calculate canvas dimensions based on layout
+  const canvasWidth = (photoWidth * cols) + (gap * (cols - 1)) + (padding * 2);
+  const canvasHeight = (photoHeight * rows) + (gap * (rows - 1)) + (padding * 2) + (overlayFrame ? 0 : 60); // Extra for branding when no overlay
   
   // Create canvas
   const canvas = document.createElement("canvas");
@@ -42,10 +47,23 @@ export async function renderPhotoStrip(options: RenderStripOptions): Promise<str
     ctx.fillRect(0, 0, canvasWidth, canvasHeight);
   }
   
-  // Load and draw each photo
+  // Load and draw each photo based on layout
   for (let i = 0; i < photos.length; i++) {
     const photo = photos[i];
-    const y = padding + (i * (photoHeight + gap));
+    
+    // Calculate position based on layout
+    let x: number, y: number;
+    if (cols === 2) {
+      // 2x2 grid layout
+      const col = i % cols;
+      const row = Math.floor(i / cols);
+      x = padding + (col * (photoWidth + gap));
+      y = padding + (row * (photoHeight + gap));
+    } else {
+      // 1xN vertical layout
+      x = padding;
+      y = padding + (i * (photoHeight + gap));
+    }
     
     // Create image element
     const img = await loadImage(photo);
@@ -54,13 +72,13 @@ export async function renderPhotoStrip(options: RenderStripOptions): Promise<str
     ctx.filter = filter;
     
     // Draw photo
-    ctx.drawImage(img, padding, y, photoWidth, photoHeight);
+    ctx.drawImage(img, x, y, photoWidth, photoHeight);
     
     // Reset filter
     ctx.filter = "none";
     
     // Apply effects
-    applyEffects(ctx, padding, y, photoWidth, photoHeight, effects);
+    applyEffects(ctx, x, y, photoWidth, photoHeight, effects);
   }
   
   // Draw timestamp if enabled
@@ -73,15 +91,24 @@ export async function renderPhotoStrip(options: RenderStripOptions): Promise<str
     });
     
     for (let i = 0; i < photos.length; i++) {
-      const y = padding + (i * (photoHeight + gap));
+      let x: number, y: number;
+      if (cols === 2) {
+        const col = i % cols;
+        const row = Math.floor(i / cols);
+        x = padding + (col * (photoWidth + gap));
+        y = padding + (row * (photoHeight + gap));
+      } else {
+        x = padding;
+        y = padding + (i * (photoHeight + gap));
+      }
       
       ctx.fillStyle = "rgba(0,0,0,0.5)";
-      ctx.fillRect(padding + photoWidth - 90, y + photoHeight - 24, 80, 18);
+      ctx.fillRect(x + photoWidth - 90, y + photoHeight - 24, 80, 18);
       
       ctx.fillStyle = "#ffffff";
       ctx.font = "12px monospace";
       ctx.textAlign = "right";
-      ctx.fillText(timestamp, padding + photoWidth - 15, y + photoHeight - 10);
+      ctx.fillText(timestamp, x + photoWidth - 15, y + photoHeight - 10);
     }
   }
   

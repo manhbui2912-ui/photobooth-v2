@@ -1,10 +1,10 @@
-import { useState, useRef, useCallback, useEffect } from "react";
-import { Camera, RotateCcw, Download, Upload, Timer, Image, Sparkles } from "lucide-react";
+import { useState, useRef, useCallback, useEffect, useMemo } from "react";
+import { Camera, RotateCcw, Download, Upload, Timer, Image, Sparkles, Grid } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { filters, effects, frames, basicFrames, type FilterId, type EffectId, type FrameId, type OverlayFrame } from "@shared/schema";
+import { filters, effects, frames, basicFrames, layouts, type FilterId, type EffectId, type FrameId, type OverlayFrame, type LayoutId } from "@shared/schema";
 import CameraView from "@/components/photobooth/camera-view";
 import PhotoStrip from "@/components/photobooth/photo-strip";
 import FilterSelector from "@/components/photobooth/filter-selector";
@@ -12,11 +12,11 @@ import EffectsSelector from "@/components/photobooth/effects-selector";
 import FrameSelector from "@/components/photobooth/frame-selector";
 import FrameLibrary from "@/components/photobooth/frame-library";
 import FramePicker from "@/components/photobooth/frame-picker";
+import LayoutSelector from "@/components/photobooth/layout-selector";
+import ImageCropper from "@/components/photobooth/image-cropper";
 import CountdownOverlay from "@/components/photobooth/countdown-overlay";
 import { useToast } from "@/hooks/use-toast";
 import { renderPhotoStrip, downloadImage } from "@/lib/canvas-utils";
-
-const MAX_PHOTOS = 4;
 
 export default function PhotoboothPage() {
   const [photos, setPhotos] = useState<string[]>([]);
@@ -26,21 +26,34 @@ export default function PhotoboothPage() {
   const [selectedOverlayFrame, setSelectedOverlayFrame] = useState<OverlayFrame | null>(null);
   const [customFrames, setCustomFrames] = useState<OverlayFrame[]>([]);
   const [showFramePicker, setShowFramePicker] = useState(false);
+  const [selectedLayout, setSelectedLayout] = useState<LayoutId>("1x4");
   const [isCapturing, setIsCapturing] = useState(false);
   const [countdown, setCountdown] = useState<number | null>(null);
   const [countdownDuration, setCountdownDuration] = useState(3);
   const [cameraReady, setCameraReady] = useState(false);
   const [autoMode, setAutoMode] = useState(false);
   
+  // Image cropper state
+  const [cropperImage, setCropperImage] = useState<string | null>(null);
+  const [cropperIndex, setCropperIndex] = useState<number>(0);
+  const [showCropper, setShowCropper] = useState(false);
+  
   const cameraRef = useRef<{ capturePhoto: () => string | null }>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const { toast } = useToast();
+
+  // Calculate max photos from layout
+  const currentLayoutConfig = useMemo(() => 
+    layouts.find(l => l.id === selectedLayout) || layouts[2], // default to 1x4
+    [selectedLayout]
+  );
+  const maxPhotos = currentLayoutConfig.photoCount;
 
   const currentFilter = filters.find(f => f.id === selectedFilter) || filters[0];
   const currentFrame = frames.find(f => f.id === selectedFrame) || frames[0];
 
   const capturePhoto = useCallback(() => {
-    if (!cameraRef.current || photos.length >= MAX_PHOTOS) return;
+    if (!cameraRef.current || photos.length >= maxPhotos) return;
     
     const photoData = cameraRef.current.capturePhoto();
     if (photoData) {
@@ -48,24 +61,24 @@ export default function PhotoboothPage() {
       setPhotos(prev => [...prev, photoData]);
       toast({
         title: "Đã chụp!",
-        description: `Ảnh ${newLength}/${MAX_PHOTOS}`,
+        description: `Ảnh ${newLength}/${maxPhotos}`,
       });
       
       // Auto show frame picker when all photos captured
-      if (newLength >= MAX_PHOTOS) {
+      if (newLength >= maxPhotos) {
         setTimeout(() => {
           setShowFramePicker(true);
         }, 500);
       }
     }
-  }, [photos.length, toast]);
+  }, [photos.length, maxPhotos, toast]);
 
   const startCountdown = useCallback(() => {
-    if (photos.length >= MAX_PHOTOS || !cameraReady) return;
+    if (photos.length >= maxPhotos || !cameraReady) return;
     
     setIsCapturing(true);
     setCountdown(countdownDuration);
-  }, [countdownDuration, photos.length, cameraReady]);
+  }, [countdownDuration, photos.length, maxPhotos, cameraReady]);
 
   useEffect(() => {
     if (countdown === null) return;
@@ -76,7 +89,7 @@ export default function PhotoboothPage() {
       setIsCapturing(false);
       
       // Auto mode: continue capturing if not full
-      if (autoMode && photos.length < MAX_PHOTOS - 1) {
+      if (autoMode && photos.length < maxPhotos - 1) {
         setTimeout(() => {
           startCountdown();
         }, 500);
@@ -87,7 +100,7 @@ export default function PhotoboothPage() {
       }, 1000);
       return () => clearTimeout(timer);
     }
-  }, [countdown, capturePhoto, autoMode, photos.length, startCountdown]);
+  }, [countdown, capturePhoto, autoMode, photos.length, maxPhotos, startCountdown]);
 
   const handleUpload = useCallback((index: number) => {
     if (fileInputRef.current) {
@@ -104,24 +117,38 @@ export default function PhotoboothPage() {
     const reader = new FileReader();
     reader.onload = (event) => {
       const result = event.target?.result as string;
-      setPhotos(prev => {
-        const newPhotos = [...prev];
-        if (index < prev.length) {
-          newPhotos[index] = result;
-        } else {
-          newPhotos.push(result);
-        }
-        // Auto show frame picker when all photos uploaded
-        if (newPhotos.length >= MAX_PHOTOS) {
-          setTimeout(() => {
-            setShowFramePicker(true);
-          }, 500);
-        }
-        return newPhotos;
-      });
+      // Open cropper instead of directly adding
+      setCropperImage(result);
+      setCropperIndex(index);
+      setShowCropper(true);
     };
     reader.readAsDataURL(file);
     e.target.value = "";
+  }, []);
+
+  const handleCropConfirm = useCallback((croppedImageUrl: string) => {
+    setPhotos(prev => {
+      const newPhotos = [...prev];
+      if (cropperIndex < prev.length) {
+        newPhotos[cropperIndex] = croppedImageUrl;
+      } else {
+        newPhotos.push(croppedImageUrl);
+      }
+      // Auto show frame picker when all photos uploaded
+      if (newPhotos.length >= maxPhotos) {
+        setTimeout(() => {
+          setShowFramePicker(true);
+        }, 500);
+      }
+      return newPhotos;
+    });
+    setShowCropper(false);
+    setCropperImage(null);
+  }, [cropperIndex, maxPhotos]);
+
+  const handleCropCancel = useCallback(() => {
+    setShowCropper(false);
+    setCropperImage(null);
   }, []);
 
   const handleRetake = useCallback(() => {
@@ -152,6 +179,7 @@ export default function PhotoboothPage() {
         effects: selectedEffects,
         frame: currentFrame,
         overlayFrame: selectedOverlayFrame,
+        layout: currentLayoutConfig,
       });
       
       const filename = `photobooth-${Date.now()}.jpg`;
@@ -190,7 +218,7 @@ export default function PhotoboothPage() {
   }, []);
 
   // Show Frame Picker view when all photos are captured
-  if (showFramePicker && photos.length >= MAX_PHOTOS) {
+  if (showFramePicker && photos.length >= maxPhotos) {
     return (
       <FramePicker
         photos={photos}
@@ -203,6 +231,7 @@ export default function PhotoboothPage() {
         onBack={() => setShowFramePicker(false)}
         isDownloading={isDownloading}
         customFrames={customFrames}
+        layout={currentLayoutConfig}
       />
     );
   }
@@ -232,7 +261,7 @@ export default function PhotoboothPage() {
             </div>
           </div>
           <Badge variant="secondary" className="bg-white/10 text-white border-white/20">
-            {photos.length}/{MAX_PHOTOS} ảnh
+            {photos.length}/{maxPhotos} ảnh
           </Badge>
         </div>
       </header>
@@ -272,7 +301,7 @@ export default function PhotoboothPage() {
               <Button
                 size="lg"
                 onClick={startCountdown}
-                disabled={!cameraReady || photos.length >= MAX_PHOTOS || isCapturing}
+                disabled={!cameraReady || photos.length >= maxPhotos || isCapturing}
                 className="bg-gradient-to-r from-pink-500 to-violet-600 hover:from-pink-600 hover:to-violet-700 text-white px-8 py-6 text-lg font-semibold shadow-lg shadow-purple-500/30"
                 data-testid="button-capture"
               >
@@ -284,7 +313,7 @@ export default function PhotoboothPage() {
                 variant="outline"
                 size="lg"
                 onClick={() => handleUpload(photos.length)}
-                disabled={photos.length >= MAX_PHOTOS}
+                disabled={photos.length >= maxPhotos}
                 className="border-white/20"
                 data-testid="button-upload"
               >
@@ -310,8 +339,12 @@ export default function PhotoboothPage() {
             </div>
 
             {/* Settings Tabs */}
-            <Tabs defaultValue="filters" className="w-full">
+            <Tabs defaultValue="layout" className="w-full">
               <TabsList className="w-full bg-black/40 border border-white/10">
+                <TabsTrigger value="layout" className="flex-1 text-white data-[state=active]:bg-white/20" data-testid="tab-layout">
+                  <Grid className="w-4 h-4 mr-2" />
+                  Layout
+                </TabsTrigger>
                 <TabsTrigger value="filters" className="flex-1 text-white data-[state=active]:bg-white/20" data-testid="tab-filters">
                   <Image className="w-4 h-4 mr-2" />
                   Bộ lọc
@@ -325,6 +358,20 @@ export default function PhotoboothPage() {
                   Khung
                 </TabsTrigger>
               </TabsList>
+
+              <TabsContent value="layout" className="mt-4">
+                <LayoutSelector
+                  selected={selectedLayout}
+                  onSelect={(id) => {
+                    setSelectedLayout(id);
+                    // Clear photos if layout changes and has different photo count
+                    const newLayout = layouts.find(l => l.id === id);
+                    if (newLayout && photos.length > newLayout.photoCount) {
+                      setPhotos(photos.slice(0, newLayout.photoCount));
+                    }
+                  }}
+                />
+              </TabsContent>
 
               <TabsContent value="filters" className="mt-4">
                 <FilterSelector 
@@ -388,7 +435,7 @@ export default function PhotoboothPage() {
                     <RotateCcw className="w-4 h-4 mr-1" />
                     Chụp lại
                   </Button>
-                  {photos.length >= MAX_PHOTOS && (
+                  {photos.length >= maxPhotos && (
                     <Button
                       size="sm"
                       variant="outline"
@@ -424,11 +471,12 @@ export default function PhotoboothPage() {
 
               <PhotoStrip
                 photos={photos}
-                maxPhotos={MAX_PHOTOS}
+                maxPhotos={maxPhotos}
                 filter={currentFilter.cssFilter}
                 effects={selectedEffects}
                 frame={currentFrame}
                 overlayFrame={selectedOverlayFrame}
+                layout={currentLayoutConfig}
                 onUpload={handleUpload}
                 onRemove={removePhoto}
               />
@@ -447,6 +495,17 @@ export default function PhotoboothPage() {
           </div>
         </div>
       </main>
+
+      {/* Image Cropper Dialog */}
+      {cropperImage && (
+        <ImageCropper
+          imageUrl={cropperImage}
+          isOpen={showCropper}
+          onClose={handleCropCancel}
+          onConfirm={handleCropConfirm}
+          aspectRatio={currentLayoutConfig.cols === 2 ? 1 : 4 / 3}
+        />
+      )}
     </div>
   );
 }

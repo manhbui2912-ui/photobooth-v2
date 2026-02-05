@@ -60,7 +60,7 @@ export interface OverlayFrame {
   name: string;
   imageUrl: string;
   type: "overlay";
-  layout: "1x4" | "2x2" | "2x3";
+  layout: "1x2" | "1x3" | "1x4" | "2x2";
   category: string;
 }
 
@@ -91,11 +91,14 @@ export type CustomFrame = typeof customFrames.$inferSelect;
 
 // Layout types
 export const layouts = [
-  { id: "1x4", name: "1x4 Strips", cols: 1, rows: 4 },
-  { id: "2x2", name: "2x2 Grid", cols: 2, rows: 2 },
+  { id: "1x2", name: "2 Ảnh", cols: 1, rows: 2, photoCount: 2 },
+  { id: "1x3", name: "3 Ảnh", cols: 1, rows: 3, photoCount: 3 },
+  { id: "1x4", name: "4 Ảnh", cols: 1, rows: 4, photoCount: 4 },
+  { id: "2x2", name: "2x2 Grid", cols: 2, rows: 2, photoCount: 4 },
 ] as const;
 
 export type LayoutId = typeof layouts[number]["id"];
+export type Layout = typeof layouts[number];
 
 // Users table (keeping original)
 export const users = pgTable("users", {

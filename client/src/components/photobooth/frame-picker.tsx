@@ -7,7 +7,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
-import { type EffectId, type OverlayFrame } from "@shared/schema";
+import { type EffectId, type OverlayFrame, type Layout } from "@shared/schema";
 import { useToast } from "@/hooks/use-toast";
 
 interface FramePickerProps {
@@ -21,13 +21,11 @@ interface FramePickerProps {
   onBack: () => void;
   isDownloading: boolean;
   customFrames: OverlayFrame[];
+  layout?: Layout;
 }
 
-// Sample overlay frames - these would typically come from a backend
-const defaultOverlayFrames: OverlayFrame[] = [
-  { id: "basic-pink", name: "Basic Pink", imageUrl: "", type: "overlay", layout: "1x4", category: "basic" },
-  { id: "basic-white", name: "Basic White", imageUrl: "", type: "overlay", layout: "1x4", category: "basic" },
-];
+// Note: Default overlay frames would be provided by the backend
+// For now, users can upload their own PNG overlay frames
 
 const categories = [
   { value: "all", label: "Tất cả" },
@@ -49,7 +47,11 @@ export default function FramePicker({
   onBack,
   isDownloading,
   customFrames,
+  layout,
 }: FramePickerProps) {
+  // Layout configuration
+  const cols = layout?.cols || 1;
+  const rows = layout?.rows || photos.length;
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("all");
   const [showLogo, setShowLogo] = useState(true);
@@ -59,13 +61,18 @@ export default function FramePicker({
     return [...customFrames];
   }, [customFrames]);
 
+  // Determine layout string from current layout config
+  const layoutString = `${cols}x${rows}` as "1x2" | "1x3" | "1x4" | "2x2";
+
   const filteredFrames = useMemo(() => {
     return allFrames.filter((frame) => {
       const matchesSearch = frame.name.toLowerCase().includes(searchQuery.toLowerCase());
       const matchesCategory = selectedCategory === "all" || frame.category === selectedCategory;
-      return matchesSearch && matchesCategory;
+      // Filter by layout - only show frames matching current layout
+      const matchesLayout = frame.layout === layoutString;
+      return matchesSearch && matchesCategory && matchesLayout;
     });
-  }, [allFrames, searchQuery, selectedCategory]);
+  }, [allFrames, searchQuery, selectedCategory, layoutString]);
 
   const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -88,7 +95,7 @@ export default function FramePicker({
         name: file.name.replace(".png", ""),
         imageUrl,
         type: "overlay",
-        layout: "1x4",
+        layout: layoutString,
         category: "custom",
       };
       onUploadFrame(newFrame);
@@ -193,11 +200,17 @@ export default function FramePicker({
               <div className="bg-white rounded-lg shadow-lg p-3">
                 <div className="relative">
                   {/* Photos container */}
-                  <div className="flex flex-col gap-1 bg-white p-1">
+                  <div className={cn(
+                    "gap-1 bg-white p-1",
+                    cols === 2 ? "grid grid-cols-2" : "flex flex-col"
+                  )}>
                     {photos.map((photo, index) => (
                       <div 
                         key={index} 
-                        className="relative aspect-[4/3] rounded-sm overflow-hidden"
+                        className={cn(
+                          "relative rounded-sm overflow-hidden",
+                          cols === 2 ? "aspect-square" : "aspect-[4/3]"
+                        )}
                         style={effects.includes("vignette") ? { boxShadow: "inset 0 0 30px 5px rgba(0,0,0,0.4)" } : {}}
                       >
                         <img
@@ -239,13 +252,10 @@ export default function FramePicker({
 
               {/* Frame info badges */}
               <div className="flex gap-1 mt-3 justify-center">
-                {[1, 2, 3, 4].map((i) => (
+                {photos.map((_, i) => (
                   <div
                     key={i}
-                    className={cn(
-                      "w-2 h-2 rounded-full",
-                      i <= photos.length ? "bg-pink-500" : "bg-gray-300"
-                    )}
+                    className="w-2 h-2 rounded-full bg-pink-500"
                   />
                 ))}
               </div>
@@ -314,11 +324,15 @@ export default function FramePicker({
 
             {/* Frames Grid */}
             <ScrollArea className="h-[calc(100vh-220px)]">
-              {filteredFrames.length === 0 && customFrames.length === 0 ? (
+              {filteredFrames.length === 0 ? (
                 <div className="text-center py-16 text-gray-500">
                   <Upload className="w-16 h-16 mx-auto mb-4 opacity-40" />
-                  <p className="text-lg font-medium">Chưa có khung nào</p>
-                  <p className="text-sm mt-2">Nhấn "Dùng Khung Riêng" để tải lên frame PNG của bạn</p>
+                  <p className="text-lg font-medium">
+                    {customFrames.length === 0 
+                      ? "Chưa có khung nào" 
+                      : `Không có khung cho layout ${layoutString}`}
+                  </p>
+                  <p className="text-sm mt-2">Nhấn "Dùng Khung Riêng" để tải lên frame PNG phù hợp</p>
                 </div>
               ) : (
                 <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4">

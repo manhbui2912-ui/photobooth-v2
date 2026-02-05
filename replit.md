@@ -42,11 +42,18 @@ Preferred communication style: Simple, everyday language.
 - **Component-Based UI**: Modular photobooth components (CameraView, PhotoStrip, FilterSelector, FrameLibrary, etc.)
 - **Canvas Rendering**: Client-side canvas manipulation for photo strip generation with effects and overlay frames
 
+### Layout System
+- **Multiple Layouts**: Supports 1x2, 1x3, 1x4 (vertical strips) and 2x2 (grid) layouts
+- **Dynamic Photo Count**: Layout selection determines max photos (2, 3, or 4)
+- **Image Cropper**: Drag and zoom interface for adjusting uploaded photos to fit layout slots
+- **Aspect Ratios**: 4:3 for vertical layouts, 1:1 (square) for 2x2 grid layout
+
 ### Frame System
 - **Basic Frames**: Border-style frames with solid colors (classic, modern, vintage, neon, pastel)
 - **Overlay Frames**: PNG images with transparency that overlay on top of photo strips
-- **Custom Uploads**: Users can upload custom PNG overlay frames (must be transparent background, 1x4 vertical layout)
-- **Layout**: Currently supports 1x4 layout (4 photos stacked vertically)
+- **Custom Uploads**: Users can upload custom PNG overlay frames matching the current layout
+- **Layout-Aware Filtering**: Frame picker only shows frames matching the selected layout
+- **Frame Picker UI**: Pink gradient interface with photo preview, search, category filter, and download button
 
 ## External Dependencies
 

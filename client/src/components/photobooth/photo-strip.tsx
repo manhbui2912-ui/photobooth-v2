@@ -1,6 +1,6 @@
 import { X, ImagePlus } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { type EffectId, type OverlayFrame } from "@shared/schema";
+import { type EffectId, type OverlayFrame, type Layout } from "@shared/schema";
 
 interface PhotoStripProps {
   photos: string[];
@@ -14,6 +14,7 @@ interface PhotoStripProps {
     borderWidth: number;
   };
   overlayFrame?: OverlayFrame | null;
+  layout?: Layout;
   onUpload: (index: number) => void;
   onRemove: (index: number) => void;
 }
@@ -25,9 +26,13 @@ export default function PhotoStrip({
   effects,
   frame,
   overlayFrame,
+  layout,
   onUpload,
   onRemove,
 }: PhotoStripProps) {
+  // Use layout config or default to 1-column
+  const cols = layout?.cols || 1;
+  const rows = layout?.rows || maxPhotos;
   // Generate effect styles
   const getEffectStyles = (): React.CSSProperties => {
     const styles: React.CSSProperties = {};
@@ -92,6 +97,22 @@ export default function PhotoStrip({
     });
   };
 
+  // Determine grid dimensions based on layout
+  const getGridClass = () => {
+    if (cols === 2) {
+      return "grid grid-cols-2 gap-2";
+    }
+    return "flex flex-col gap-2";
+  };
+
+  // Photo slot size based on layout
+  const getPhotoSlotClass = () => {
+    if (cols === 2) {
+      return "relative w-24 h-24 bg-black/20 rounded-sm overflow-hidden group";
+    }
+    return "relative w-48 h-36 bg-black/20 rounded-sm overflow-hidden group";
+  };
+
   return (
     <div className="flex flex-col items-center">
       {/* Photo Strip Container */}
@@ -105,14 +126,14 @@ export default function PhotoStrip({
       >
         {/* Photos grid */}
         <div className="relative">
-          <div className="flex flex-col gap-2" style={{ padding: overlayFrame ? "8px" : "0" }}>
+          <div className={getGridClass()} style={{ padding: overlayFrame ? "8px" : "0" }}>
             {Array.from({ length: maxPhotos }).map((_, index) => {
               const photo = photos[index];
               
               return (
                 <div
                   key={index}
-                  className="relative w-48 h-36 bg-black/20 rounded-sm overflow-hidden group"
+                  className={getPhotoSlotClass()}
                   style={getEffectStyles()}
                 >
                   {photo ? (
