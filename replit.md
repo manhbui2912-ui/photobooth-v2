@@ -82,15 +82,31 @@ Preferred communication style: Simple, everyday language.
 - **Route**: `/admin` - Standalone page without sidebar
 - **Authentication**: Key-based authentication using `ADMIN_KEY` environment variable
 - **Rate Limiting**: 5 failed attempts per minute lockout for brute-force protection
-- **Frame Management**: Full CRUD operations for custom overlay frames
+- **Tabs**: Two management tabs - "Quản lý Frame" and "Quản lý Danh mục"
+- **Frame Management**: Full CRUD operations for custom overlay frames with layout and topic assignment
+- **Topic Management**: Create, edit, and delete topics/categories for organizing frames
 - **File Storage**: 
   - Frames stored in `/public/frames/` directory
-  - Metadata stored in `/data/frames.json`
+  - Frame metadata stored in `/data/frames.json`
+  - Topic metadata stored in `/data/topics.json`
+- **Default Topics**: Cartoon, Basic, Amazing, University, IDOL, Event, K-Pop, Cute, Vintage, Custom
 - **API Endpoints**:
   - `POST /api/admin/verify` - Verify admin key (rate-limited)
-  - `GET /api/custom-frames` - List all custom frames (public)
-  - `GET /api/admin/frames` - List frames (admin view)
-  - `POST /api/admin/frames` - Create new frame (requires x-admin-key header)
+  - `GET /api/custom-frames` - List frames with optional ?layout and ?topic filters (public)
+  - `GET /api/topics` - List all topics (public)
+  - `GET /api/admin/frames` - List frames with filtering (admin view)
+  - `POST /api/admin/frames` - Create new frame with layout and topic (requires x-admin-key header)
   - `PUT /api/admin/frames/:id` - Update frame
   - `DELETE /api/admin/frames/:id` - Delete frame
+  - `GET /api/admin/topics` - List all topics
+  - `POST /api/admin/topics` - Create new topic (requires x-admin-key header)
+  - `PUT /api/admin/topics/:id` - Update topic
+  - `DELETE /api/admin/topics/:id` - Delete topic (protected if frames use it)
 - **Upload Constraints**: PNG only, 10MB max file size
+
+### User Frame Picker
+- **Layout Filter**: Dropdown to filter frames by layout (1x2, 1x3, 1x4, 2x2, or all)
+- **Topic Filter**: Dropdown to filter frames by topic/category (loaded from API)
+- **Combined Filtering**: Users can filter by both layout and topic simultaneously
+- **Real-time**: Filtering happens client-side without page reload
+- **Search**: Text search for frame names
