@@ -107,6 +107,8 @@ export interface OverlayFrame {
   layout: "1x2" | "1x3" | "1x4" | "2x2";
   category: string; // Topic ID
   topicName?: string; // For display purposes
+  isActive?: boolean; // Frame active status (default: true)
+  isFeatured?: boolean; // Featured frame (displayed first)
 }
 
 // Combined frame type
