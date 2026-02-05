@@ -454,6 +454,15 @@ router.post("/frames", adminAuth, upload.single("image"), async (req: Request, r
     frames.push(newFrame);
     await writeFrames(frames);
 
+    // Log the action
+    await addLogEntry({
+      user: "admin",
+      action: "upload",
+      frameId: newFrame.id,
+      frameName: newFrame.name,
+      details: `Layout: ${layout}, Category: ${category || "custom"}`,
+    });
+
     res.status(201).json(newFrame);
   } catch (error) {
     console.error("Error creating frame:", error);
@@ -498,6 +507,16 @@ router.put("/frames/:id", adminAuth, upload.single("image"), async (req: Request
     };
 
     await writeFrames(frames);
+
+    // Log the action
+    await addLogEntry({
+      user: "admin",
+      action: "edit",
+      frameId: id,
+      frameName: frames[frameIndex].name,
+      details: `Đã cập nhật${req.file ? " (có ảnh mới)" : ""}`,
+    });
+
     res.json(frames[frameIndex]);
   } catch (error) {
     console.error("Error updating frame:", error);
@@ -586,8 +605,17 @@ router.delete("/frames/:id", adminAuth, async (req: Request, res: Response) => {
       }
     }
 
+    const deletedFrameName = frame.name;
     frames.splice(frameIndex, 1);
     await writeFrames(frames);
+
+    // Log the action
+    await addLogEntry({
+      user: "admin",
+      action: "delete",
+      frameId: id,
+      frameName: deletedFrameName,
+    });
 
     res.json({ success: true });
   } catch (error) {
@@ -616,6 +644,16 @@ router.patch("/frames/:id/toggle-active", adminAuth, async (req: Request, res: R
     frames[frameIndex].isActive = !currentActive;
 
     await writeFrames(frames);
+
+    // Log the action
+    await addLogEntry({
+      user: "admin",
+      action: "toggle_active",
+      frameId: id,
+      frameName: frames[frameIndex].name,
+      details: frames[frameIndex].isActive ? "Bật hiển thị" : "Tắt hiển thị",
+    });
+
     res.json(frames[frameIndex]);
   } catch (error) {
     console.error("Error toggling frame active:", error);
@@ -638,6 +676,16 @@ router.patch("/frames/:id/toggle-featured", adminAuth, async (req: Request, res:
     frames[frameIndex].isFeatured = !frames[frameIndex].isFeatured;
 
     await writeFrames(frames);
+
+    // Log the action
+    await addLogEntry({
+      user: "admin",
+      action: "toggle_featured",
+      frameId: id,
+      frameName: frames[frameIndex].name,
+      details: frames[frameIndex].isFeatured ? "Bật nổi bật" : "Tắt nổi bật",
+    });
+
     res.json(frames[frameIndex]);
   } catch (error) {
     console.error("Error toggling frame featured:", error);
@@ -672,6 +720,13 @@ router.post("/frames/batch-delete", adminAuth, async (req: Request, res: Respons
     // Remove frames from list
     frames = frames.filter(f => !ids.includes(f.id));
     await writeFrames(frames);
+
+    // Log the action
+    await addLogEntry({
+      user: "admin",
+      action: "batch_delete",
+      details: `Xóa ${framesToDelete.length} frames: ${framesToDelete.map(f => f.name).join(", ")}`,
+    });
 
     res.json({ success: true, deletedCount: framesToDelete.length });
   } catch (error) {
@@ -715,6 +770,19 @@ router.post("/frames/batch-update", adminAuth, async (req: Request, res: Respons
     }
 
     await writeFrames(frames);
+
+    // Log the action
+    const updateDetails = [];
+    if (updates.category) updateDetails.push(`Category: ${updates.category}`);
+    if (updates.isActive !== undefined) updateDetails.push(`Active: ${updates.isActive}`);
+    if (updates.isFeatured !== undefined) updateDetails.push(`Featured: ${updates.isFeatured}`);
+    
+    await addLogEntry({
+      user: "admin",
+      action: "batch_update",
+      details: `Cập nhật ${updatedCount} frames. ${updateDetails.join(", ")}`,
+    });
+
     res.json({ success: true, updatedCount });
   } catch (error) {
     console.error("Error batch updating frames:", error);

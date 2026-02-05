@@ -1,5 +1,5 @@
-import { useState, useCallback, useEffect, useMemo } from "react";
-import { Upload, Trash2, Edit, Save, X, Eye, Lock, LogOut, Plus, FolderOpen, Settings, Mail, Phone, MapPin, Globe, Palette, Link, Search, Star, CheckSquare, Square, Power, Tag } from "lucide-react";
+import { useState, useCallback, useEffect, useMemo, useRef } from "react";
+import { Upload, Trash2, Edit, Save, X, Eye, Lock, LogOut, Plus, FolderOpen, Settings, Mail, Phone, MapPin, Globe, Palette, Link, Search, Star, CheckSquare, Square, Power, Tag, BarChart3, History, Wand2, Archive } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -1449,6 +1449,713 @@ function FrameList({
 }
 
 // ============================================
+// Dashboard Stats Component
+// ============================================
+interface StatsData {
+  totalCaptures: number;
+  totalFrames: number;
+  activeFrames: number;
+  featuredFrames: number;
+  topFrames: { id: string; name: string; count: number }[];
+  dailyStats: { date: string; captures: number }[];
+  estimatedOnlineUsers: number;
+}
+
+function DashboardStats({ adminKey }: { adminKey: string }) {
+  const [stats, setStats] = useState<StatsData | null>(null);
+  const [loading, setLoading] = useState(true);
+  const { toast } = useToast();
+
+  useEffect(() => {
+    const fetchStats = async () => {
+      try {
+        const res = await fetch("/api/admin/stats", {
+          headers: { "x-admin-key": adminKey },
+        });
+        if (res.ok) {
+          setStats(await res.json());
+        }
+      } catch (error) {
+        console.error("Error fetching stats:", error);
+      } finally {
+        setLoading(false);
+      }
+    };
+    fetchStats();
+  }, [adminKey]);
+
+  if (loading) {
+    return (
+      <div className="text-center py-12">
+        <p className="text-gray-500">Đang tải thống kê...</p>
+      </div>
+    );
+  }
+
+  if (!stats) {
+    return (
+      <div className="text-center py-12">
+        <p className="text-red-500">Không thể tải thống kê</p>
+      </div>
+    );
+  }
+
+  const maxCaptures = Math.max(...stats.dailyStats.map(d => d.captures), 1);
+
+  return (
+    <div className="space-y-6">
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+        <Card>
+          <CardContent className="pt-6">
+            <div className="text-center">
+              <p className="text-3xl font-bold text-pink-600">{stats.totalCaptures}</p>
+              <p className="text-sm text-gray-500 mt-1">Tổng lượt chụp</p>
+            </div>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardContent className="pt-6">
+            <div className="text-center">
+              <p className="text-3xl font-bold text-blue-600">{stats.totalFrames}</p>
+              <p className="text-sm text-gray-500 mt-1">Tổng Frame</p>
+            </div>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardContent className="pt-6">
+            <div className="text-center">
+              <p className="text-3xl font-bold text-green-600">{stats.activeFrames}</p>
+              <p className="text-sm text-gray-500 mt-1">Frame đang hiện</p>
+            </div>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardContent className="pt-6">
+            <div className="text-center">
+              <p className="text-3xl font-bold text-yellow-600">{stats.estimatedOnlineUsers}</p>
+              <p className="text-sm text-gray-500 mt-1">User Online (ước lượng)</p>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-lg">Biểu đồ lượt chụp (30 ngày)</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="h-48 flex items-end gap-1">
+              {stats.dailyStats.map((day, i) => (
+                <div key={i} className="flex-1 flex flex-col items-center">
+                  <div 
+                    className="w-full bg-pink-400 rounded-t min-h-[2px]"
+                    style={{ height: `${(day.captures / maxCaptures) * 100}%` }}
+                    title={`${day.date}: ${day.captures} lượt`}
+                  />
+                </div>
+              ))}
+            </div>
+            <div className="flex justify-between text-xs text-gray-400 mt-2">
+              <span>{stats.dailyStats[0]?.date.slice(5)}</span>
+              <span>{stats.dailyStats[stats.dailyStats.length - 1]?.date.slice(5)}</span>
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-lg">Top Frame được sử dụng</CardTitle>
+          </CardHeader>
+          <CardContent>
+            {stats.topFrames.length === 0 ? (
+              <p className="text-gray-500 text-center py-4">Chưa có dữ liệu</p>
+            ) : (
+              <div className="space-y-3">
+                {stats.topFrames.slice(0, 5).map((frame, i) => (
+                  <div key={frame.id} className="flex items-center gap-3">
+                    <span className="text-lg font-bold text-pink-500 w-6">{i + 1}</span>
+                    <div className="flex-1">
+                      <p className="font-medium truncate">{frame.name}</p>
+                      <p className="text-xs text-gray-500">{frame.count} lượt sử dụng</p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      </div>
+    </div>
+  );
+}
+
+// ============================================
+// Activity Logs Component
+// ============================================
+interface LogEntry {
+  id: string;
+  user: string;
+  action: string;
+  frameId?: string;
+  frameName?: string;
+  details?: string;
+  time: string;
+}
+
+function ActivityLogs({ adminKey }: { adminKey: string }) {
+  const [logs, setLogs] = useState<LogEntry[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [filterAction, setFilterAction] = useState("all");
+  const { toast } = useToast();
+
+  const fetchLogs = useCallback(async () => {
+    try {
+      const url = filterAction === "all" 
+        ? "/api/admin/logs" 
+        : `/api/admin/logs?action=${filterAction}`;
+      const res = await fetch(url, {
+        headers: { "x-admin-key": adminKey },
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setLogs(data.logs);
+      }
+    } catch (error) {
+      console.error("Error fetching logs:", error);
+    } finally {
+      setLoading(false);
+    }
+  }, [adminKey, filterAction]);
+
+  useEffect(() => {
+    fetchLogs();
+  }, [fetchLogs]);
+
+  const handleClearLogs = async () => {
+    if (!confirm("Bạn có chắc muốn xóa toàn bộ lịch sử?")) return;
+    
+    try {
+      const res = await fetch("/api/admin/logs", {
+        method: "DELETE",
+        headers: { "x-admin-key": adminKey },
+      });
+      if (res.ok) {
+        setLogs([]);
+        toast({ title: "Đã xóa lịch sử" });
+      }
+    } catch (error) {
+      toast({ title: "Lỗi", description: "Không thể xóa lịch sử", variant: "destructive" });
+    }
+  };
+
+  const actionLabels: Record<string, string> = {
+    upload: "Tải lên",
+    edit: "Sửa",
+    delete: "Xóa",
+    batch_delete: "Xóa hàng loạt",
+    batch_update: "Cập nhật hàng loạt",
+    toggle_active: "Bật/tắt hiển thị",
+    toggle_featured: "Bật/tắt nổi bật",
+  };
+
+  const actionColors: Record<string, string> = {
+    upload: "bg-green-100 text-green-700",
+    edit: "bg-blue-100 text-blue-700",
+    delete: "bg-red-100 text-red-700",
+    batch_delete: "bg-red-100 text-red-700",
+    batch_update: "bg-purple-100 text-purple-700",
+    toggle_active: "bg-yellow-100 text-yellow-700",
+    toggle_featured: "bg-orange-100 text-orange-700",
+  };
+
+  return (
+    <Card>
+      <CardHeader>
+        <div className="flex items-center justify-between">
+          <CardTitle>Lịch sử thao tác</CardTitle>
+          <div className="flex items-center gap-2">
+            <Select value={filterAction} onValueChange={setFilterAction}>
+              <SelectTrigger className="w-40">
+                <SelectValue placeholder="Lọc theo..." />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">Tất cả</SelectItem>
+                <SelectItem value="upload">Tải lên</SelectItem>
+                <SelectItem value="edit">Sửa</SelectItem>
+                <SelectItem value="delete">Xóa</SelectItem>
+                <SelectItem value="batch_delete">Xóa hàng loạt</SelectItem>
+                <SelectItem value="batch_update">Cập nhật hàng loạt</SelectItem>
+              </SelectContent>
+            </Select>
+            <Button variant="outline" size="sm" onClick={handleClearLogs}>
+              <Trash2 className="w-4 h-4 mr-1" /> Xóa lịch sử
+            </Button>
+          </div>
+        </div>
+      </CardHeader>
+      <CardContent>
+        {loading ? (
+          <p className="text-center py-8 text-gray-500">Đang tải...</p>
+        ) : logs.length === 0 ? (
+          <p className="text-center py-8 text-gray-500">Chưa có lịch sử thao tác</p>
+        ) : (
+          <div className="space-y-2 max-h-[500px] overflow-y-auto">
+            {logs.map((log) => (
+              <div key={log.id} className="flex items-center gap-3 p-3 bg-gray-50 rounded-lg">
+                <Badge className={actionColors[log.action] || "bg-gray-100"}>
+                  {actionLabels[log.action] || log.action}
+                </Badge>
+                <div className="flex-1">
+                  <p className="font-medium">{log.frameName || log.frameId || "-"}</p>
+                  {log.details && <p className="text-xs text-gray-500">{log.details}</p>}
+                </div>
+                <span className="text-xs text-gray-400">
+                  {new Date(log.time).toLocaleString("vi-VN")}
+                </span>
+              </div>
+            ))}
+          </div>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
+// ============================================
+// Backup Manager Component
+// ============================================
+interface BackupInfo {
+  frameCount: number;
+  imageCount: number;
+  totalSize: number;
+  lastModified: string;
+}
+
+function BackupManager({ adminKey }: { adminKey: string }) {
+  const [info, setInfo] = useState<BackupInfo | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [downloading, setDownloading] = useState(false);
+  const { toast } = useToast();
+
+  useEffect(() => {
+    const fetchInfo = async () => {
+      try {
+        const res = await fetch("/api/admin/backup/info", {
+          headers: { "x-admin-key": adminKey },
+        });
+        if (res.ok) {
+          setInfo(await res.json());
+        }
+      } catch (error) {
+        console.error("Error fetching backup info:", error);
+      } finally {
+        setLoading(false);
+      }
+    };
+    fetchInfo();
+  }, [adminKey]);
+
+  const handleDownload = async () => {
+    setDownloading(true);
+    try {
+      const res = await fetch(`/api/admin/backup/download?key=${adminKey}`);
+      if (res.ok) {
+        const blob = await res.blob();
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = `photobooth-backup-${Date.now()}.zip`;
+        a.click();
+        URL.revokeObjectURL(url);
+        toast({ title: "Tải backup thành công" });
+      } else {
+        throw new Error("Download failed");
+      }
+    } catch (error) {
+      toast({ title: "Lỗi", description: "Không thể tải backup", variant: "destructive" });
+    } finally {
+      setDownloading(false);
+    }
+  };
+
+  const formatSize = (bytes: number) => {
+    if (bytes < 1024) return `${bytes} B`;
+    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+    return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  };
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Sao lưu & Xuất dữ liệu</CardTitle>
+      </CardHeader>
+      <CardContent>
+        {loading ? (
+          <p className="text-center py-4 text-gray-500">Đang tải...</p>
+        ) : (
+          <div className="space-y-4">
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+              <div className="text-center p-4 bg-gray-50 rounded-lg">
+                <p className="text-2xl font-bold text-pink-600">{info?.frameCount || 0}</p>
+                <p className="text-xs text-gray-500">Frames</p>
+              </div>
+              <div className="text-center p-4 bg-gray-50 rounded-lg">
+                <p className="text-2xl font-bold text-blue-600">{info?.imageCount || 0}</p>
+                <p className="text-xs text-gray-500">Ảnh</p>
+              </div>
+              <div className="text-center p-4 bg-gray-50 rounded-lg">
+                <p className="text-2xl font-bold text-green-600">{formatSize(info?.totalSize || 0)}</p>
+                <p className="text-xs text-gray-500">Dung lượng</p>
+              </div>
+              <div className="text-center p-4 bg-gray-50 rounded-lg">
+                <p className="text-sm font-medium text-gray-700">
+                  {info?.lastModified ? new Date(info.lastModified).toLocaleDateString("vi-VN") : "-"}
+                </p>
+                <p className="text-xs text-gray-500">Cập nhật cuối</p>
+              </div>
+            </div>
+            <Button 
+              onClick={handleDownload} 
+              disabled={downloading}
+              className="w-full bg-pink-500"
+            >
+              {downloading ? "Đang tải..." : "Tải Backup ZIP"}
+            </Button>
+          </div>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
+// ============================================
+// Frame Builder Component
+// ============================================
+function FrameBuilder({ adminKey, topics, onSuccess }: { adminKey: string; topics: Topic[]; onSuccess: () => void }) {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const [bgImage, setBgImage] = useState<HTMLImageElement | null>(null);
+  const [elements, setElements] = useState<Array<{
+    id: string;
+    type: "text" | "sticker";
+    x: number;
+    y: number;
+    content: string;
+    size: number;
+    color?: string;
+    image?: HTMLImageElement;
+  }>>([]);
+  const [selectedElement, setSelectedElement] = useState<string | null>(null);
+  const [textInput, setTextInput] = useState("");
+  const [textColor, setTextColor] = useState("#000000");
+  const [textSize, setTextSize] = useState(24);
+  const [frameName, setFrameName] = useState("");
+  const [frameLayout, setFrameLayout] = useState<LayoutId>("1x4");
+  const [frameCategory, setFrameCategory] = useState("custom");
+  const [saving, setSaving] = useState(false);
+  const [isDragging, setIsDragging] = useState(false);
+  const [dragStart, setDragStart] = useState({ x: 0, y: 0 });
+  const { toast } = useToast();
+
+  const canvasWidth = 300;
+  const canvasHeight = 400;
+
+  const drawCanvas = useCallback(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, 0, canvasWidth, canvasHeight);
+
+    if (bgImage) {
+      ctx.drawImage(bgImage, 0, 0, canvasWidth, canvasHeight);
+    }
+
+    elements.forEach((el) => {
+      if (el.type === "text") {
+        ctx.font = `${el.size}px Arial`;
+        ctx.fillStyle = el.color || "#000000";
+        ctx.fillText(el.content, el.x, el.y);
+      } else if (el.type === "sticker" && el.image) {
+        ctx.drawImage(el.image, el.x, el.y, el.size, el.size);
+      }
+
+      if (el.id === selectedElement) {
+        ctx.strokeStyle = "#ec4899";
+        ctx.lineWidth = 2;
+        ctx.setLineDash([5, 5]);
+        const width = el.type === "text" ? ctx.measureText(el.content).width : el.size;
+        const height = el.type === "text" ? el.size : el.size;
+        ctx.strokeRect(el.x - 5, el.y - height, width + 10, height + 10);
+        ctx.setLineDash([]);
+      }
+    });
+  }, [bgImage, elements, selectedElement]);
+
+  useEffect(() => {
+    drawCanvas();
+  }, [drawCanvas]);
+
+  const handleBgUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const img = new Image();
+    img.onload = () => {
+      setBgImage(img);
+    };
+    img.src = URL.createObjectURL(file);
+  };
+
+  const handleStickerUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const img = new Image();
+    img.onload = () => {
+      setElements([...elements, {
+        id: `sticker-${Date.now()}`,
+        type: "sticker",
+        x: 50,
+        y: 50,
+        content: "",
+        size: 60,
+        image: img,
+      }]);
+    };
+    img.src = URL.createObjectURL(file);
+  };
+
+  const addText = () => {
+    if (!textInput.trim()) return;
+    setElements([...elements, {
+      id: `text-${Date.now()}`,
+      type: "text",
+      x: 50,
+      y: 100,
+      content: textInput,
+      size: textSize,
+      color: textColor,
+    }]);
+    setTextInput("");
+  };
+
+  const handleCanvasClick = (e: React.MouseEvent<HTMLCanvasElement>) => {
+    const rect = canvasRef.current?.getBoundingClientRect();
+    if (!rect) return;
+    const x = e.clientX - rect.left;
+    const y = e.clientY - rect.top;
+
+    const clicked = elements.find((el) => {
+      const width = el.type === "text" ? el.size * el.content.length * 0.5 : el.size;
+      const height = el.type === "text" ? el.size : el.size;
+      return x >= el.x && x <= el.x + width && y >= el.y - height && y <= el.y;
+    });
+
+    setSelectedElement(clicked?.id || null);
+  };
+
+  const handleMouseDown = (e: React.MouseEvent<HTMLCanvasElement>) => {
+    if (!selectedElement) return;
+    setIsDragging(true);
+    const rect = canvasRef.current?.getBoundingClientRect();
+    if (!rect) return;
+    setDragStart({ x: e.clientX - rect.left, y: e.clientY - rect.top });
+  };
+
+  const handleMouseMove = (e: React.MouseEvent<HTMLCanvasElement>) => {
+    if (!isDragging || !selectedElement) return;
+    const rect = canvasRef.current?.getBoundingClientRect();
+    if (!rect) return;
+    const x = e.clientX - rect.left;
+    const y = e.clientY - rect.top;
+    const dx = x - dragStart.x;
+    const dy = y - dragStart.y;
+
+    setElements(elements.map((el) => 
+      el.id === selectedElement ? { ...el, x: el.x + dx, y: el.y + dy } : el
+    ));
+    setDragStart({ x, y });
+  };
+
+  const handleMouseUp = () => {
+    setIsDragging(false);
+  };
+
+  const deleteSelected = () => {
+    if (!selectedElement) return;
+    setElements(elements.filter((el) => el.id !== selectedElement));
+    setSelectedElement(null);
+  };
+
+  const handleSave = async () => {
+    if (!frameName.trim()) {
+      toast({ title: "Vui lòng nhập tên frame", variant: "destructive" });
+      return;
+    }
+
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+
+    setSaving(true);
+    try {
+      const blob = await new Promise<Blob>((resolve) => 
+        canvas.toBlob((b) => resolve(b!), "image/png")
+      );
+      
+      const formData = new FormData();
+      formData.append("image", blob, `${frameName}.png`);
+      formData.append("name", frameName);
+      formData.append("layout", frameLayout);
+      formData.append("category", frameCategory);
+
+      const res = await fetch("/api/admin/builder/save", {
+        method: "POST",
+        headers: { "x-admin-key": adminKey },
+        body: formData,
+      });
+
+      if (res.ok) {
+        toast({ title: "Đã lưu frame thành công" });
+        setBgImage(null);
+        setElements([]);
+        setFrameName("");
+        onSuccess();
+      } else {
+        throw new Error("Save failed");
+      }
+    } catch (error) {
+      toast({ title: "Lỗi", description: "Không thể lưu frame", variant: "destructive" });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const filteredTopics = topics.filter(t => t.id !== "all");
+
+  return (
+    <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <Card>
+        <CardHeader>
+          <CardTitle>Canvas</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="border-2 border-dashed border-pink-300 rounded-lg p-4 flex justify-center">
+            <canvas
+              ref={canvasRef}
+              width={canvasWidth}
+              height={canvasHeight}
+              className="border border-gray-200 cursor-crosshair"
+              onClick={handleCanvasClick}
+              onMouseDown={handleMouseDown}
+              onMouseMove={handleMouseMove}
+              onMouseUp={handleMouseUp}
+              onMouseLeave={handleMouseUp}
+            />
+          </div>
+          {selectedElement && (
+            <div className="mt-4 flex justify-center">
+              <Button variant="destructive" size="sm" onClick={deleteSelected}>
+                <Trash2 className="w-4 h-4 mr-1" /> Xóa phần tử đã chọn
+              </Button>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      <div className="space-y-4">
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">Background</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <Input type="file" accept="image/*" onChange={handleBgUpload} />
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">Thêm Text</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            <Input 
+              placeholder="Nhập text..." 
+              value={textInput} 
+              onChange={(e) => setTextInput(e.target.value)} 
+            />
+            <div className="flex gap-2">
+              <Input 
+                type="color" 
+                value={textColor} 
+                onChange={(e) => setTextColor(e.target.value)}
+                className="w-12 p-1"
+              />
+              <Input 
+                type="number" 
+                value={textSize}
+                onChange={(e) => setTextSize(Number(e.target.value))}
+                className="w-20"
+                min={10}
+                max={100}
+              />
+              <Button onClick={addText} className="flex-1 bg-pink-500">Thêm</Button>
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">Thêm Sticker</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <Input type="file" accept="image/png" onChange={handleStickerUpload} />
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">Lưu Frame</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            <Input 
+              placeholder="Tên frame..." 
+              value={frameName}
+              onChange={(e) => setFrameName(e.target.value)}
+            />
+            <div className="grid grid-cols-2 gap-2">
+              <Select value={frameLayout} onValueChange={(v) => setFrameLayout(v as LayoutId)}>
+                <SelectTrigger>
+                  <SelectValue placeholder="Layout" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="1x2">1x2</SelectItem>
+                  <SelectItem value="1x3">1x3</SelectItem>
+                  <SelectItem value="1x4">1x4</SelectItem>
+                  <SelectItem value="2x2">2x2</SelectItem>
+                </SelectContent>
+              </Select>
+              <Select value={frameCategory} onValueChange={setFrameCategory}>
+                <SelectTrigger>
+                  <SelectValue placeholder="Danh mục" />
+                </SelectTrigger>
+                <SelectContent>
+                  {filteredTopics.map((t) => (
+                    <SelectItem key={t.id} value={t.id}>{t.name}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <Button onClick={handleSave} disabled={saving} className="w-full bg-pink-500">
+              {saving ? "Đang lưu..." : "Lưu thành Frame mới"}
+            </Button>
+          </CardContent>
+        </Card>
+      </div>
+    </div>
+  );
+}
+
+// ============================================
 // Main Admin Dashboard Component
 // ============================================
 export default function AdminPage() {
@@ -1516,12 +2223,35 @@ export default function AdminPage() {
 
       {/* Main Content */}
       <main className="max-w-7xl mx-auto px-4 py-8">
-        <Tabs defaultValue="frames" className="space-y-6">
-          <TabsList>
-            <TabsTrigger value="frames" data-testid="tab-frames">Quản lý Frame</TabsTrigger>
-            <TabsTrigger value="topics" data-testid="tab-topics">Quản lý Danh mục</TabsTrigger>
-            <TabsTrigger value="settings" data-testid="tab-settings">Cài đặt Website</TabsTrigger>
+        <Tabs defaultValue="dashboard" className="space-y-6">
+          <TabsList className="flex-wrap">
+            <TabsTrigger value="dashboard" data-testid="tab-dashboard">
+              <BarChart3 className="w-4 h-4 mr-1" /> Dashboard
+            </TabsTrigger>
+            <TabsTrigger value="frames" data-testid="tab-frames">
+              <FolderOpen className="w-4 h-4 mr-1" /> Quản lý Frame
+            </TabsTrigger>
+            <TabsTrigger value="topics" data-testid="tab-topics">
+              <Tag className="w-4 h-4 mr-1" /> Danh mục
+            </TabsTrigger>
+            <TabsTrigger value="builder" data-testid="tab-builder">
+              <Wand2 className="w-4 h-4 mr-1" /> Frame Builder
+            </TabsTrigger>
+            <TabsTrigger value="logs" data-testid="tab-logs">
+              <History className="w-4 h-4 mr-1" /> Lịch sử
+            </TabsTrigger>
+            <TabsTrigger value="backup" data-testid="tab-backup">
+              <Archive className="w-4 h-4 mr-1" /> Backup
+            </TabsTrigger>
+            <TabsTrigger value="settings" data-testid="tab-settings">
+              <Settings className="w-4 h-4 mr-1" /> Cài đặt
+            </TabsTrigger>
           </TabsList>
+
+          {/* Dashboard Tab */}
+          <TabsContent value="dashboard">
+            <DashboardStats adminKey={adminKey} />
+          </TabsContent>
 
           {/* Frames Tab */}
           <TabsContent value="frames">
@@ -1574,6 +2304,21 @@ export default function AdminPage() {
                 onRefresh={fetchData}
               />
             </div>
+          </TabsContent>
+
+          {/* Builder Tab */}
+          <TabsContent value="builder">
+            <FrameBuilder adminKey={adminKey} topics={topics} onSuccess={fetchData} />
+          </TabsContent>
+
+          {/* Logs Tab */}
+          <TabsContent value="logs">
+            <ActivityLogs adminKey={adminKey} />
+          </TabsContent>
+
+          {/* Backup Tab */}
+          <TabsContent value="backup">
+            <BackupManager adminKey={adminKey} />
           </TabsContent>
 
           {/* Settings Tab */}
