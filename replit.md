@@ -77,3 +77,20 @@ Preferred communication style: Simple, everyday language.
 - **React Hook Form**: Form state management
 - **@hookform/resolvers**: Zod resolver for form validation
 - **zod-validation-error**: Human-readable validation error messages
+
+### Admin Dashboard
+- **Route**: `/admin` - Standalone page without sidebar
+- **Authentication**: Key-based authentication using `ADMIN_KEY` environment variable
+- **Rate Limiting**: 5 failed attempts per minute lockout for brute-force protection
+- **Frame Management**: Full CRUD operations for custom overlay frames
+- **File Storage**: 
+  - Frames stored in `/public/frames/` directory
+  - Metadata stored in `/data/frames.json`
+- **API Endpoints**:
+  - `POST /api/admin/verify` - Verify admin key (rate-limited)
+  - `GET /api/custom-frames` - List all custom frames (public)
+  - `GET /api/admin/frames` - List frames (admin view)
+  - `POST /api/admin/frames` - Create new frame (requires x-admin-key header)
+  - `PUT /api/admin/frames/:id` - Update frame
+  - `DELETE /api/admin/frames/:id` - Delete frame
+- **Upload Constraints**: PNG only, 10MB max file size

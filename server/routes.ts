@@ -3,11 +3,20 @@ import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { filters, effects, frames, layouts, insertPhotoSessionSchema } from "@shared/schema";
 import { fromZodError } from "zod-validation-error";
+import framesRouter from "./frames";
+import express from "express";
+import path from "path";
 
 export async function registerRoutes(
   httpServer: Server,
   app: Express
 ): Promise<Server> {
+  // Serve static files from public/frames
+  app.use("/frames", express.static(path.join(process.cwd(), "public", "frames")));
+
+  // Admin API routes
+  app.use("/api/admin", framesRouter);
+
   // API routes - prefix all with /api
 
   // Get available filters
@@ -20,9 +29,22 @@ export async function registerRoutes(
     res.json(effects);
   });
 
-  // Get available frames
+  // Get available static frames
   app.get("/api/frames", (_req, res) => {
     res.json(frames);
+  });
+
+  // Get custom uploaded frames (public endpoint)
+  app.get("/api/custom-frames", async (_req, res) => {
+    try {
+      const fs = await import("fs/promises");
+      const path = await import("path");
+      const framesFile = path.join(process.cwd(), "data", "frames.json");
+      const data = await fs.readFile(framesFile, "utf-8");
+      res.json(JSON.parse(data));
+    } catch {
+      res.json([]);
+    }
   });
 
   // Get available layouts

@@ -1,0 +1,253 @@
+import { Router, Request, Response, NextFunction } from "express";
+import multer from "multer";
+import path from "path";
+import fs from "fs/promises";
+import { existsSync } from "fs";
+import type { OverlayFrame } from "@shared/schema";
+
+const router = Router();
+
+// ============================================
+// Configuration
+// ============================================
+const FRAMES_DIR = path.join(process.cwd(), "public", "frames");
+const FRAMES_DATA_FILE = path.join(process.cwd(), "data", "frames.json");
+
+// Simple rate limiting for brute-force protection
+const loginAttempts = new Map<string, { count: number; lastAttempt: number }>();
+const MAX_ATTEMPTS = 5;
+const LOCKOUT_TIME = 60000; // 1 minute
+
+// Ensure directories exist
+async function ensureDirectories() {
+  await fs.mkdir(FRAMES_DIR, { recursive: true });
+  await fs.mkdir(path.dirname(FRAMES_DATA_FILE), { recursive: true });
+  if (!existsSync(FRAMES_DATA_FILE)) {
+    await fs.writeFile(FRAMES_DATA_FILE, "[]", "utf-8");
+  }
+}
+ensureDirectories();
+
+// ============================================
+// Multer Configuration for File Upload
+// ============================================
+const storage = multer.diskStorage({
+  destination: (_req, _file, cb) => {
+    cb(null, FRAMES_DIR);
+  },
+  filename: (_req, file, cb) => {
+    const uniqueName = `${Date.now()}-${Math.random().toString(36).substring(7)}${path.extname(file.originalname)}`;
+    cb(null, uniqueName);
+  },
+});
+
+const upload = multer({
+  storage,
+  limits: { fileSize: 10 * 1024 * 1024 }, // 10MB max
+  fileFilter: (_req, file, cb) => {
+    if (file.mimetype === "image/png") {
+      cb(null, true);
+    } else {
+      cb(new Error("Only PNG files are allowed"));
+    }
+  },
+});
+
+// ============================================
+// Admin Authentication Middleware
+// ============================================
+export function adminAuth(req: Request, res: Response, next: NextFunction) {
+  const adminKey = req.headers["x-admin-key"] || req.query.key;
+  const expectedKey = process.env.ADMIN_KEY;
+
+  if (!expectedKey) {
+    return res.status(500).json({ error: "Admin key not configured" });
+  }
+
+  if (adminKey !== expectedKey) {
+    return res.status(401).json({ error: "Unauthorized" });
+  }
+
+  next();
+}
+
+// Verify admin key endpoint with rate limiting
+router.post("/verify", (req: Request, res: Response) => {
+  const { key } = req.body;
+  const expectedKey = process.env.ADMIN_KEY;
+  const ip = req.ip || "unknown";
+
+  // Check rate limiting
+  const attempts = loginAttempts.get(ip);
+  const now = Date.now();
+  
+  if (attempts && attempts.count >= MAX_ATTEMPTS) {
+    const timeLeft = LOCKOUT_TIME - (now - attempts.lastAttempt);
+    if (timeLeft > 0) {
+      return res.status(429).json({ 
+        error: "Too many attempts. Try again later.",
+        retryAfter: Math.ceil(timeLeft / 1000)
+      });
+    }
+    // Reset after lockout period
+    loginAttempts.delete(ip);
+  }
+
+  if (key === expectedKey) {
+    loginAttempts.delete(ip); // Clear on success
+    res.json({ success: true });
+  } else {
+    // Track failed attempt
+    const current = loginAttempts.get(ip) || { count: 0, lastAttempt: now };
+    loginAttempts.set(ip, { count: current.count + 1, lastAttempt: now });
+    res.status(401).json({ error: "Invalid key" });
+  }
+});
+
+// ============================================
+// Helper Functions
+// ============================================
+async function readFrames(): Promise<OverlayFrame[]> {
+  try {
+    const data = await fs.readFile(FRAMES_DATA_FILE, "utf-8");
+    return JSON.parse(data);
+  } catch {
+    return [];
+  }
+}
+
+async function writeFrames(frames: OverlayFrame[]): Promise<void> {
+  await fs.writeFile(FRAMES_DATA_FILE, JSON.stringify(frames, null, 2), "utf-8");
+}
+
+// ============================================
+// Public Routes (no auth required)
+// ============================================
+
+// GET /api/admin/frames - Get all frames (public for photobooth)
+router.get("/frames", async (_req: Request, res: Response) => {
+  try {
+    const frames = await readFrames();
+    res.json(frames);
+  } catch (error) {
+    console.error("Error reading frames:", error);
+    res.status(500).json({ error: "Failed to read frames" });
+  }
+});
+
+// ============================================
+// Admin Routes (auth required)
+// ============================================
+
+// POST /api/admin/frames - Create new frame
+router.post("/frames", adminAuth, upload.single("image"), async (req: Request, res: Response) => {
+  try {
+    if (!req.file) {
+      return res.status(400).json({ error: "No image file uploaded" });
+    }
+
+    const { name, layout, category } = req.body;
+
+    if (!name || !layout) {
+      await fs.unlink(req.file.path);
+      return res.status(400).json({ error: "Name and layout are required" });
+    }
+
+    const frames = await readFrames();
+    
+    const newFrame: OverlayFrame = {
+      id: `frame-${Date.now()}`,
+      name,
+      imageUrl: `/frames/${req.file.filename}`,
+      type: "overlay",
+      layout: layout as OverlayFrame["layout"],
+      category: category || "custom",
+    };
+
+    frames.push(newFrame);
+    await writeFrames(frames);
+
+    res.status(201).json(newFrame);
+  } catch (error) {
+    console.error("Error creating frame:", error);
+    res.status(500).json({ error: "Failed to create frame" });
+  }
+});
+
+// PUT /api/admin/frames/:id - Update frame
+router.put("/frames/:id", adminAuth, upload.single("image"), async (req: Request, res: Response) => {
+  try {
+    const { id } = req.params;
+    const { name, layout, category } = req.body;
+
+    const frames = await readFrames();
+    const frameIndex = frames.findIndex(f => f.id === id);
+
+    if (frameIndex === -1) {
+      if (req.file) await fs.unlink(req.file.path);
+      return res.status(404).json({ error: "Frame not found" });
+    }
+
+    const oldFrame = frames[frameIndex];
+
+    // If new image uploaded, delete old one
+    if (req.file && oldFrame.imageUrl) {
+      const oldPath = path.join(process.cwd(), "public", oldFrame.imageUrl);
+      try {
+        await fs.unlink(oldPath);
+      } catch {
+        // Ignore if file doesn't exist
+      }
+    }
+
+    frames[frameIndex] = {
+      ...oldFrame,
+      name: name || oldFrame.name,
+      layout: layout || oldFrame.layout,
+      category: category || oldFrame.category,
+      imageUrl: req.file ? `/frames/${req.file.filename}` : oldFrame.imageUrl,
+    };
+
+    await writeFrames(frames);
+    res.json(frames[frameIndex]);
+  } catch (error) {
+    console.error("Error updating frame:", error);
+    res.status(500).json({ error: "Failed to update frame" });
+  }
+});
+
+// DELETE /api/admin/frames/:id - Delete frame
+router.delete("/frames/:id", adminAuth, async (req: Request, res: Response) => {
+  try {
+    const { id } = req.params;
+
+    const frames = await readFrames();
+    const frameIndex = frames.findIndex(f => f.id === id);
+
+    if (frameIndex === -1) {
+      return res.status(404).json({ error: "Frame not found" });
+    }
+
+    const frame = frames[frameIndex];
+
+    // Delete image file
+    if (frame.imageUrl) {
+      const filePath = path.join(process.cwd(), "public", frame.imageUrl);
+      try {
+        await fs.unlink(filePath);
+      } catch {
+        // Ignore if file doesn't exist
+      }
+    }
+
+    frames.splice(frameIndex, 1);
+    await writeFrames(frames);
+
+    res.json({ success: true });
+  } catch (error) {
+    console.error("Error deleting frame:", error);
+    res.status(500).json({ error: "Failed to delete frame" });
+  }
+});
+
+export default router;

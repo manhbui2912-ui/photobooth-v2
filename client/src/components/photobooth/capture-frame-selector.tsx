@@ -1,6 +1,7 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import { Upload, Search, X, ImageIcon } from "lucide-react";
 import kpopPurpleFrame from "@/assets/frames/kpop-purple-1x4.png";
+import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -100,9 +101,15 @@ export default function CaptureFrameSelector({
   const [selectedCategory, setSelectedCategory] = useState("all");
   const { toast } = useToast();
 
+  // Fetch custom frames from API
+  const { data: apiFrames = [], isLoading: isLoadingFrames } = useQuery<OverlayFrame[]>({
+    queryKey: ["/api/custom-frames"],
+  });
+
   const allFrames = useMemo(() => {
-    return [...defaultFrames, ...customFrames];
-  }, [customFrames]);
+    // Combine: API frames (from admin), default SVG frames, and local custom frames
+    return [...apiFrames, ...defaultFrames, ...customFrames];
+  }, [apiFrames, customFrames]);
 
   const filteredFrames = useMemo(() => {
     return allFrames.filter((frame) => {
