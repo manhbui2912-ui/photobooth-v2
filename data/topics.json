@@ -42,5 +42,11 @@
   {
     "id": "custom",
     "name": "Custom"
+  },
+  {
+    "id": "test-topic-2dznrb",
+    "name": "Test Topic 2dZNrB",
+    "description": "",
+    "createdAt": "2026-02-05T15:12:09.876Z"
   }
 ]

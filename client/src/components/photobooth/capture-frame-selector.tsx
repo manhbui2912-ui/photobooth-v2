@@ -112,19 +112,9 @@ export default function CaptureFrameSelector({
     queryKey: ["/api/topics"],
   });
 
-  // Fetch custom frames from API with filtering
+  // Fetch all custom frames from API (filter client-side for consistency)
   const { data: apiFrames = [], isLoading: isLoadingFrames } = useQuery<OverlayFrame[]>({
-    queryKey: ["/api/custom-frames", selectedLayoutFilter, selectedTopicFilter],
-    queryFn: async () => {
-      let url = "/api/custom-frames";
-      const params = new URLSearchParams();
-      if (selectedLayoutFilter !== "all") params.append("layout", selectedLayoutFilter);
-      if (selectedTopicFilter !== "all") params.append("topic", selectedTopicFilter);
-      if (params.toString()) url += `?${params.toString()}`;
-      const res = await fetch(url);
-      if (!res.ok) return [];
-      return res.json();
-    },
+    queryKey: ["/api/custom-frames"],
   });
 
   const allFrames = useMemo(() => {
