@@ -1,5 +1,5 @@
 import { useState, useMemo } from "react";
-import { Upload, Search, X } from "lucide-react";
+import { Upload, Search, X, ImageIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -28,16 +28,61 @@ const categories = [
   { value: "custom", label: "Tự tạo" },
 ];
 
+// SVG overlay frames for alignment assistance
+const createCornerGuide = (color: string, opacity: number = 0.6) => {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300" fill="none">
+    <path d="M20 60 L20 20 L60 20" stroke="${color}" stroke-width="4" stroke-linecap="round" opacity="${opacity}"/>
+    <path d="M340 20 L380 20 L380 60" stroke="${color}" stroke-width="4" stroke-linecap="round" opacity="${opacity}"/>
+    <path d="M380 240 L380 280 L340 280" stroke="${color}" stroke-width="4" stroke-linecap="round" opacity="${opacity}"/>
+    <path d="M60 280 L20 280 L20 240" stroke="${color}" stroke-width="4" stroke-linecap="round" opacity="${opacity}"/>
+  </svg>`;
+  return `data:image/svg+xml,${encodeURIComponent(svg)}`;
+};
+
+const createGridGuide = (color: string) => {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300" fill="none">
+    <line x1="200" y1="20" x2="200" y2="280" stroke="${color}" stroke-width="2" stroke-dasharray="8,4" opacity="0.5"/>
+    <line x1="20" y1="150" x2="380" y2="150" stroke="${color}" stroke-width="2" stroke-dasharray="8,4" opacity="0.5"/>
+    <rect x="15" y="15" width="370" height="270" stroke="${color}" stroke-width="3" opacity="0.4" rx="8"/>
+  </svg>`;
+  return `data:image/svg+xml,${encodeURIComponent(svg)}`;
+};
+
+const createRuleOfThirds = (color: string) => {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300" fill="none">
+    <line x1="133" y1="0" x2="133" y2="300" stroke="${color}" stroke-width="1.5" opacity="0.4"/>
+    <line x1="267" y1="0" x2="267" y2="300" stroke="${color}" stroke-width="1.5" opacity="0.4"/>
+    <line x1="0" y1="100" x2="400" y2="100" stroke="${color}" stroke-width="1.5" opacity="0.4"/>
+    <line x1="0" y1="200" x2="400" y2="200" stroke="${color}" stroke-width="1.5" opacity="0.4"/>
+    <circle cx="133" cy="100" r="6" fill="${color}" opacity="0.5"/>
+    <circle cx="267" cy="100" r="6" fill="${color}" opacity="0.5"/>
+    <circle cx="133" cy="200" r="6" fill="${color}" opacity="0.5"/>
+    <circle cx="267" cy="200" r="6" fill="${color}" opacity="0.5"/>
+  </svg>`;
+  return `data:image/svg+xml,${encodeURIComponent(svg)}`;
+};
+
+const createHeartFrame = (color: string) => {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300" fill="none">
+    <path d="M200 260 C120 200 40 140 40 90 C40 50 80 20 120 20 C150 20 175 40 200 70 C225 40 250 20 280 20 C320 20 360 50 360 90 C360 140 280 200 200 260Z" stroke="${color}" stroke-width="3" opacity="0.5" fill="none"/>
+    <path d="M20 60 L20 20 L60 20" stroke="${color}" stroke-width="3" opacity="0.4"/>
+    <path d="M340 20 L380 20 L380 60" stroke="${color}" stroke-width="3" opacity="0.4"/>
+    <path d="M380 240 L380 280 L340 280" stroke="${color}" stroke-width="3" opacity="0.4"/>
+    <path d="M60 280 L20 280 L20 240" stroke="${color}" stroke-width="3" opacity="0.4"/>
+  </svg>`;
+  return `data:image/svg+xml,${encodeURIComponent(svg)}`;
+};
+
 const defaultFrames: OverlayFrame[] = [
-  { id: "basic-1-1x4", name: "Basic-1", imageUrl: "", type: "overlay", layout: "1x4", category: "basic" },
-  { id: "basic-2-1x4", name: "Tết", imageUrl: "", type: "overlay", layout: "1x4", category: "basic" },
-  { id: "basic-3-1x4", name: "BearPink", imageUrl: "", type: "overlay", layout: "1x4", category: "cute" },
-  { id: "basic-4-1x4", name: "Instagram", imageUrl: "", type: "overlay", layout: "1x4", category: "basic" },
-  { id: "basic-5-1x4", name: "Vintage1", imageUrl: "", type: "overlay", layout: "1x4", category: "vintage" },
-  { id: "basic-1-2x2", name: "Grid Basic", imageUrl: "", type: "overlay", layout: "2x2", category: "basic" },
-  { id: "basic-2-2x2", name: "Grid Cute", imageUrl: "", type: "overlay", layout: "2x2", category: "cute" },
-  { id: "basic-1-1x3", name: "Strip 3", imageUrl: "", type: "overlay", layout: "1x3", category: "basic" },
-  { id: "basic-1-1x2", name: "Strip 2", imageUrl: "", type: "overlay", layout: "1x2", category: "basic" },
+  { id: "basic-1-1x4", name: "Corner Guide", imageUrl: createCornerGuide("#ec4899"), type: "overlay", layout: "1x4", category: "basic" },
+  { id: "basic-2-1x4", name: "Grid Center", imageUrl: createGridGuide("#06b6d4"), type: "overlay", layout: "1x4", category: "basic" },
+  { id: "basic-3-1x4", name: "Rule of Thirds", imageUrl: createRuleOfThirds("#f59e0b"), type: "overlay", layout: "1x4", category: "basic" },
+  { id: "basic-4-1x4", name: "Heart Frame", imageUrl: createHeartFrame("#f472b6"), type: "overlay", layout: "1x4", category: "cute" },
+  { id: "basic-5-1x4", name: "Vintage Corner", imageUrl: createCornerGuide("#a78bfa", 0.5), type: "overlay", layout: "1x4", category: "vintage" },
+  { id: "basic-1-2x2", name: "Grid Basic", imageUrl: createGridGuide("#ec4899"), type: "overlay", layout: "2x2", category: "basic" },
+  { id: "basic-2-2x2", name: "Grid Cute", imageUrl: createHeartFrame("#f472b6"), type: "overlay", layout: "2x2", category: "cute" },
+  { id: "basic-1-1x3", name: "Strip Guide", imageUrl: createCornerGuide("#06b6d4"), type: "overlay", layout: "1x3", category: "basic" },
+  { id: "basic-1-1x2", name: "Strip 2", imageUrl: createCornerGuide("#ec4899"), type: "overlay", layout: "1x2", category: "basic" },
 ];
 
 export default function CaptureFrameSelector({
@@ -104,18 +149,21 @@ export default function CaptureFrameSelector({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-4xl max-h-[85vh] p-0">
-        <DialogHeader className="p-4 pb-0">
+      <DialogContent className="max-w-4xl max-h-[85vh] p-0 flex flex-col">
+        <DialogHeader className="p-4 pb-0 flex-shrink-0">
           <DialogTitle className="text-lg font-semibold">Chọn Khung Hỗ Trợ Chụp</DialogTitle>
         </DialogHeader>
 
-        <div className="px-4 py-2">
+        <div className="px-4 py-2 space-y-2 flex-shrink-0">
           <div className="bg-green-100 border border-green-300 rounded-lg p-3 text-sm text-green-800">
             Tính năng này giúp bạn xem trước khung và căn chỉnh góc chụp dễ dàng hơn (Chỉ Hoạt Động Với Layout {layoutName}).
           </div>
+          <div className="bg-amber-50 border border-amber-200 rounded-lg p-2 text-xs text-amber-700">
+            Chọn khung hướng dẫn có sẵn hoặc tải lên khung PNG trong suốt của riêng bạn!
+          </div>
         </div>
 
-        <div className="flex items-center gap-3 px-4">
+        <div className="flex items-center gap-3 px-4 flex-shrink-0">
           <Select value={selectedCategory} onValueChange={setSelectedCategory}>
             <SelectTrigger className="w-[180px]" data-testid="select-frame-category">
               <SelectValue />
@@ -141,7 +189,7 @@ export default function CaptureFrameSelector({
           </div>
         </div>
 
-        <ScrollArea className="h-[400px] px-4">
+        <ScrollArea className="flex-1 min-h-0 px-4">
           <div className="grid grid-cols-6 gap-3 pb-4">
             <label className="flex flex-col items-center justify-center gap-2 p-4 border-2 border-dashed border-gray-300 rounded-lg cursor-pointer hover:border-pink-400 hover:bg-pink-50 transition-colors">
               <Upload className="w-8 h-8 text-gray-400" />
@@ -160,13 +208,17 @@ export default function CaptureFrameSelector({
                 key={frame.id}
                 variant="outline"
                 onClick={() => {
-                  onSelectFrame(selectedFrame?.id === frame.id ? null : frame);
+                  if (frame.imageUrl) {
+                    onSelectFrame(selectedFrame?.id === frame.id ? null : frame);
+                  }
                 }}
+                disabled={!frame.imageUrl}
                 className={cn(
                   "relative flex flex-col items-center p-2 h-auto rounded-lg border-2 transition-all",
                   selectedFrame?.id === frame.id
                     ? "border-pink-500 bg-pink-50"
-                    : "border-gray-200"
+                    : "border-gray-200",
+                  !frame.imageUrl && "opacity-50 cursor-not-allowed"
                 )}
                 data-testid={`button-capture-frame-${frame.id}`}
               >
@@ -178,8 +230,9 @@ export default function CaptureFrameSelector({
                       className="w-full h-full object-contain"
                     />
                   ) : (
-                    <div className="w-full h-full border-2 border-pink-200 rounded flex items-center justify-center">
-                      <div className="text-xs text-gray-400">Preview</div>
+                    <div className="w-full h-full border-2 border-dashed border-gray-300 rounded flex flex-col items-center justify-center gap-1">
+                      <ImageIcon className="w-4 h-4 text-gray-300" />
+                      <div className="text-[10px] text-gray-400">Placeholder</div>
                     </div>
                   )}
                 </div>
@@ -198,7 +251,7 @@ export default function CaptureFrameSelector({
           </div>
         </ScrollArea>
 
-        <div className="flex items-center justify-between p-4 border-t">
+        <div className="flex items-center justify-between p-4 border-t flex-shrink-0">
           <div className="text-sm text-gray-500">
             {selectedFrame ? (
               <span>Đang chọn: <strong className="text-pink-600">{selectedFrame.name}</strong></span>
