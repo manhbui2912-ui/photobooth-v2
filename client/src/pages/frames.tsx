@@ -5,7 +5,7 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
-import { type OverlayFrame, type Topic } from "@shared/schema";
+import { type OverlayFrame, type Topic, type SiteSettings } from "@shared/schema";
 import kpopPurpleFrame from "@/assets/frames/kpop-purple-1x4.png";
 
 const layoutOptions = [
@@ -89,6 +89,12 @@ export default function FramesPage() {
   const { data: customFrames = [], isLoading } = useQuery<OverlayFrame[]>({
     queryKey: ["/api/custom-frames"],
   });
+
+  const { data: settings } = useQuery<SiteSettings>({
+    queryKey: ["/api/settings"],
+  });
+
+  const previewImageUrl = settings?.framePreview?.imageUrl || "";
 
   // Combine default frames with custom frames from API
   const allFrames = useMemo(() => {
@@ -207,7 +213,15 @@ export default function FramesPage() {
                     className="flex-1 aspect-[3/4] bg-gray-100 rounded-lg overflow-hidden cursor-pointer hover:opacity-80 transition-opacity relative"
                     onClick={() => handlePreview(frame, "preview")}
                   >
-                    <div className="absolute inset-0 bg-gradient-to-b from-gray-200 to-gray-300" />
+                    {previewImageUrl ? (
+                      <img
+                        src={previewImageUrl}
+                        alt="Preview background"
+                        className="absolute inset-0 w-full h-full object-cover"
+                      />
+                    ) : (
+                      <div className="absolute inset-0 bg-gradient-to-b from-gray-200 to-gray-300" />
+                    )}
                     <img
                       src={frame.imageUrl}
                       alt={frame.name}
@@ -260,7 +274,15 @@ export default function FramesPage() {
               </h3>
               <div className="relative aspect-[3/4] max-h-[70vh] mx-auto bg-gray-100 rounded-lg overflow-hidden">
                 {previewMode === "preview" && (
-                  <div className="absolute inset-0 bg-gradient-to-b from-gray-200 to-gray-300" />
+                  previewImageUrl ? (
+                    <img
+                      src={previewImageUrl}
+                      alt="Preview background"
+                      className="absolute inset-0 w-full h-full object-cover"
+                    />
+                  ) : (
+                    <div className="absolute inset-0 bg-gradient-to-b from-gray-200 to-gray-300" />
+                  )
                 )}
                 <img
                   src={previewFrame.imageUrl}

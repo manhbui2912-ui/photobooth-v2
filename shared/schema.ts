@@ -85,6 +85,9 @@ export interface SiteSettings {
   createFrameGuide: {
     photopeaUrl: string;
   };
+  framePreview: {
+    imageUrl: string; // Default preview image for frame display
+  };
 }
 
 // Topic/Category types for organizing frames

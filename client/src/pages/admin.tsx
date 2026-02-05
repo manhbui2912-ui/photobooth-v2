@@ -265,6 +265,7 @@ function SettingsManager({ adminKey }: { adminKey: string }) {
   const [settings, setSettings] = useState<SiteSettings | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [uploadingPreview, setUploadingPreview] = useState(false);
   const { toast } = useToast();
 
   useEffect(() => {
@@ -335,8 +336,60 @@ function SettingsManager({ adminKey }: { adminKey: string }) {
 
   const updateCreateFrameGuide = (field: string, value: string) => {
     if (!settings) return;
-    const currentGuide = settings.createFrameGuide || { photopeaUrl: "", canvaProUrl: "" };
+    const currentGuide = settings.createFrameGuide || { photopeaUrl: "" };
     setSettings({ ...settings, createFrameGuide: { ...currentGuide, [field]: value } });
+  };
+
+  const handlePreviewImageUpload = async (file: File) => {
+    if (!file.type.startsWith("image/")) {
+      toast({ title: "Lỗi", description: "Vui lòng chọn file ảnh", variant: "destructive" });
+      return;
+    }
+
+    setUploadingPreview(true);
+    const formData = new FormData();
+    formData.append("image", file);
+
+    try {
+      const res = await fetch("/api/admin/preview-image", {
+        method: "POST",
+        headers: { "x-admin-key": adminKey },
+        body: formData,
+      });
+
+      if (res.ok) {
+        const data = await res.json();
+        setSettings(prev => prev ? { 
+          ...prev, 
+          framePreview: { imageUrl: data.imageUrl } 
+        } : prev);
+        toast({ title: "Đã upload ảnh xem trước" });
+      } else {
+        toast({ title: "Lỗi", description: "Không thể upload ảnh", variant: "destructive" });
+      }
+    } catch {
+      toast({ title: "Lỗi", description: "Không thể upload ảnh", variant: "destructive" });
+    } finally {
+      setUploadingPreview(false);
+    }
+  };
+
+  const handleDeletePreviewImage = async () => {
+    if (!confirm("Xóa ảnh xem trước mặc định?")) return;
+
+    try {
+      const res = await fetch("/api/admin/preview-image", {
+        method: "DELETE",
+        headers: { "x-admin-key": adminKey },
+      });
+
+      if (res.ok) {
+        setSettings(prev => prev ? { ...prev, framePreview: { imageUrl: "" } } : prev);
+        toast({ title: "Đã xóa ảnh xem trước" });
+      }
+    } catch {
+      toast({ title: "Lỗi", description: "Không thể xóa ảnh", variant: "destructive" });
+    }
   };
 
   if (loading) {
@@ -600,6 +653,78 @@ function SettingsManager({ adminKey }: { adminKey: string }) {
               className="mt-1"
               data-testid="input-photopea-url"
             />
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Frame Preview Image */}
+      <Card className="lg:col-span-2">
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Eye className="w-5 h-5" />
+            Ảnh Xem Trước Frame (Mặc Định)
+          </CardTitle>
+          <p className="text-sm text-gray-500 mt-1">
+            Ảnh này sẽ được dùng làm nền cho tất cả frame trong Thư Viện Frame
+          </p>
+        </CardHeader>
+        <CardContent>
+          <div className="flex flex-col md:flex-row gap-6">
+            {/* Current Preview */}
+            <div className="flex-shrink-0">
+              {settings.framePreview?.imageUrl ? (
+                <div className="relative w-48 h-64 bg-gray-100 rounded-lg overflow-hidden border-2 border-pink-200">
+                  <img
+                    src={settings.framePreview.imageUrl}
+                    alt="Preview"
+                    className="w-full h-full object-cover"
+                  />
+                  <Button
+                    size="icon"
+                    variant="outline"
+                    className="absolute top-2 right-2 w-8 h-8 bg-white/80 text-red-500"
+                    onClick={handleDeletePreviewImage}
+                    data-testid="button-delete-preview"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </Button>
+                </div>
+              ) : (
+                <div className="w-48 h-64 bg-gray-100 rounded-lg border-2 border-dashed border-gray-300 flex items-center justify-center">
+                  <p className="text-gray-400 text-sm text-center px-4">Chưa có ảnh xem trước</p>
+                </div>
+              )}
+            </div>
+
+            {/* Upload Area */}
+            <div className="flex-1">
+              <label className="block cursor-pointer">
+                <div className="border-2 border-dashed border-pink-300 rounded-lg p-6 text-center hover:border-pink-500 hover:bg-pink-50 transition-colors">
+                  <Upload className="w-10 h-10 text-pink-400 mx-auto mb-2" />
+                  <p className="text-gray-600 font-medium">
+                    {uploadingPreview ? "Đang upload..." : "Click để upload ảnh mới"}
+                  </p>
+                  <p className="text-gray-400 text-sm mt-1">
+                    Khuyến nghị: Ảnh photo strip mẫu (PNG/JPG)
+                  </p>
+                </div>
+                <input
+                  type="file"
+                  accept="image/*"
+                  className="hidden"
+                  disabled={uploadingPreview}
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    if (file) handlePreviewImageUpload(file);
+                    e.target.value = "";
+                  }}
+                  data-testid="input-preview-image"
+                />
+              </label>
+              <p className="text-xs text-gray-400 mt-3">
+                Ảnh này sẽ hiển thị phía sau mỗi frame trong trang Thư Viện Frame, giúp người dùng xem trước frame trông như thế nào khi ghép với ảnh thật.
+              </p>
+            </div>
           </div>
         </CardContent>
       </Card>

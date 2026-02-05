@@ -27,5 +27,8 @@
   },
   "createFrameGuide": {
     "photopeaUrl": "https://www.photopea.com"
+  },
+  "framePreview": {
+    "imageUrl": ""
   }
 }

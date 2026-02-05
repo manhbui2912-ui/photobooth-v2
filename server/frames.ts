@@ -52,6 +52,9 @@ const DEFAULT_SETTINGS: SiteSettings = {
   createFrameGuide: {
     photopeaUrl: "https://www.photopea.com",
   },
+  framePreview: {
+    imageUrl: "",
+  },
 };
 
 // Default topics
@@ -107,6 +110,20 @@ const upload = multer({
       cb(null, true);
     } else {
       cb(new Error("Only PNG files are allowed"));
+    }
+  },
+});
+
+// Preview image upload allows more formats
+const uploadPreviewImage = multer({
+  storage,
+  limits: { fileSize: 10 * 1024 * 1024 }, // 10MB max
+  fileFilter: (_req, file, cb) => {
+    const allowedTypes = ["image/png", "image/jpeg", "image/jpg", "image/webp"];
+    if (allowedTypes.includes(file.mimetype)) {
+      cb(null, true);
+    } else {
+      cb(new Error("Only PNG, JPG, and WebP files are allowed"));
     }
   },
 });
@@ -482,6 +499,63 @@ router.put("/frames/:id", adminAuth, upload.single("image"), async (req: Request
   } catch (error) {
     console.error("Error updating frame:", error);
     res.status(500).json({ error: "Failed to update frame" });
+  }
+});
+
+// POST /api/admin/preview-image - Upload default preview image for frames
+router.post("/preview-image", adminAuth, uploadPreviewImage.single("image"), async (req: Request, res: Response) => {
+  try {
+    if (!req.file) {
+      return res.status(400).json({ error: "No image file uploaded" });
+    }
+
+    // Read current settings
+    const settings = await readSettings();
+    
+    // Delete old preview image if exists
+    if (settings.framePreview?.imageUrl) {
+      const oldPath = path.join(process.cwd(), "public", settings.framePreview.imageUrl);
+      try {
+        await fs.unlink(oldPath);
+      } catch {
+        // Ignore if file doesn't exist
+      }
+    }
+
+    // Update settings with new image URL
+    settings.framePreview = {
+      imageUrl: `/frames/${req.file.filename}`,
+    };
+    await writeSettings(settings);
+
+    res.json({ imageUrl: settings.framePreview.imageUrl });
+  } catch (error) {
+    console.error("Error uploading preview image:", error);
+    res.status(500).json({ error: "Failed to upload preview image" });
+  }
+});
+
+// DELETE /api/admin/preview-image - Delete preview image
+router.delete("/preview-image", adminAuth, async (_req: Request, res: Response) => {
+  try {
+    const settings = await readSettings();
+    
+    if (settings.framePreview?.imageUrl) {
+      const filePath = path.join(process.cwd(), "public", settings.framePreview.imageUrl);
+      try {
+        await fs.unlink(filePath);
+      } catch {
+        // Ignore if file doesn't exist
+      }
+    }
+
+    settings.framePreview = { imageUrl: "" };
+    await writeSettings(settings);
+
+    res.json({ success: true });
+  } catch (error) {
+    console.error("Error deleting preview image:", error);
+    res.status(500).json({ error: "Failed to delete preview image" });
   }
 });
 
