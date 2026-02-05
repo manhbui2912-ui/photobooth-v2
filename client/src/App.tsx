@@ -40,7 +40,7 @@ function App() {
           <div className="flex min-h-screen w-full bg-gradient-to-br from-pink-100 via-pink-50 to-white">
             <AppSidebar />
             <main className="flex-1 overflow-auto">
-              <div className="lg:hidden p-2">
+              <div className="p-2 flex items-center gap-2">
                 <SidebarTrigger data-testid="button-sidebar-toggle" />
               </div>
               <Router />
