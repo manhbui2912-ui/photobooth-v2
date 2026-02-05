@@ -1,5 +1,5 @@
 import { useState, useRef, useCallback, useEffect, useMemo } from "react";
-import { Camera, RotateCcw, Download, Upload, Image, Hand, RefreshCw, Frame } from "lucide-react";
+import { Camera, RotateCcw, Download, Upload, Image, Hand, RefreshCw, Frame, ChevronDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -328,14 +328,38 @@ export default function PhotoboothPage() {
                 {countdown !== null && (
                   <CountdownOverlay count={countdown} />
                 )}
-                {/* Capture frame overlay - helps align shots */}
+                {/* Capture frame overlay - shows current slot portion */}
                 {captureOverlayFrame && captureOverlayFrame.imageUrl && (
-                  <div className="absolute inset-0 pointer-events-none z-10">
-                    <img
-                      src={captureOverlayFrame.imageUrl}
-                      alt="Frame overlay"
-                      className="w-full h-full object-contain opacity-70"
-                    />
+                  <div className="absolute inset-0 pointer-events-none z-10 overflow-hidden">
+                    {/* For strip layouts (1xN), show the portion corresponding to current photo slot */}
+                    {currentLayoutConfig.cols === 1 ? (
+                      <div 
+                        className="absolute inset-0"
+                        style={{
+                          backgroundImage: `url(${captureOverlayFrame.imageUrl})`,
+                          backgroundSize: `auto ${maxPhotos * 100}%`,
+                          backgroundPosition: `center ${-(photos.length * 100)}%`,
+                          backgroundRepeat: 'no-repeat',
+                          opacity: 0.85,
+                        }}
+                      />
+                    ) : (
+                      /* For grid layouts (2x2), show the quadrant corresponding to current photo */
+                      <div 
+                        className="absolute inset-0"
+                        style={{
+                          backgroundImage: `url(${captureOverlayFrame.imageUrl})`,
+                          backgroundSize: '200% 200%',
+                          backgroundPosition: `${-(photos.length % 2) * 100}% ${-Math.floor(photos.length / 2) * 100}%`,
+                          backgroundRepeat: 'no-repeat',
+                          opacity: 0.85,
+                        }}
+                      />
+                    )}
+                    {/* Arrow indicator showing current slot */}
+                    <div className="absolute left-1 top-1/2 -translate-y-1/2 text-white drop-shadow-[0_2px_4px_rgba(0,0,0,0.5)]">
+                      <ChevronDown className="w-8 h-8 rotate-[-90deg]" />
+                    </div>
                   </div>
                 )}
               </div>

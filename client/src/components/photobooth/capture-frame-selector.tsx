@@ -1,5 +1,6 @@
 import { useState, useMemo } from "react";
 import { Upload, Search, X, ImageIcon } from "lucide-react";
+import kpopPurpleFrame from "@/assets/frames/kpop-purple-1x4.png";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -74,6 +75,7 @@ const createHeartFrame = (color: string) => {
 };
 
 const defaultFrames: OverlayFrame[] = [
+  { id: "kpop-purple-1x4", name: "Jang Wonyoung", imageUrl: kpopPurpleFrame, type: "overlay", layout: "1x4", category: "kpop" },
   { id: "basic-1-1x4", name: "Corner Guide", imageUrl: createCornerGuide("#ec4899"), type: "overlay", layout: "1x4", category: "basic" },
   { id: "basic-2-1x4", name: "Grid Center", imageUrl: createGridGuide("#06b6d4"), type: "overlay", layout: "1x4", category: "basic" },
   { id: "basic-3-1x4", name: "Rule of Thirds", imageUrl: createRuleOfThirds("#f59e0b"), type: "overlay", layout: "1x4", category: "basic" },
