@@ -1,5 +1,5 @@
 import { useState, useCallback, useEffect } from "react";
-import { Upload, Trash2, Edit, Save, X, Eye, Lock, LogOut, Plus, FolderOpen, Settings, Mail, Phone, MapPin, Globe } from "lucide-react";
+import { Upload, Trash2, Edit, Save, X, Eye, Lock, LogOut, Plus, FolderOpen, Settings, Mail, Phone, MapPin, Globe, Palette, Link } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -327,6 +327,18 @@ function SettingsManager({ adminKey }: { adminKey: string }) {
     setSettings({ ...settings, footer: { ...settings.footer, [field]: value } });
   };
 
+  const updateCanvaTemplates = (field: string, value: string) => {
+    if (!settings) return;
+    const currentTemplates = settings.canvaTemplates || { template1x4: "", template2x2: "", template2x3: "" };
+    setSettings({ ...settings, canvaTemplates: { ...currentTemplates, [field]: value } });
+  };
+
+  const updateCreateFrameGuide = (field: string, value: string) => {
+    if (!settings) return;
+    const currentGuide = settings.createFrameGuide || { photopeaUrl: "", canvaProUrl: "" };
+    setSettings({ ...settings, createFrameGuide: { ...currentGuide, [field]: value } });
+  };
+
   if (loading) {
     return (
       <Card>
@@ -523,6 +535,80 @@ function SettingsManager({ adminKey }: { adminKey: string }) {
               placeholder="Chụp ảnh đẹp, chia sẻ khoảnh khắc"
               className="mt-1"
               data-testid="input-footer-slogan"
+            />
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Canva Templates Settings */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Palette className="w-5 h-5" />
+            Link Mẫu Canva (Trang Tự Tạo Frame)
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div>
+            <Label>Mẫu 4 Ảnh (1×4)</Label>
+            <Input
+              value={settings.canvaTemplates?.template1x4 || ""}
+              onChange={(e) => updateCanvaTemplates("template1x4", e.target.value)}
+              placeholder="https://www.canva.com/design/..."
+              className="mt-1"
+              data-testid="input-canva-1x4"
+            />
+          </div>
+          <div>
+            <Label>Mẫu 4 Ảnh (2×2)</Label>
+            <Input
+              value={settings.canvaTemplates?.template2x2 || ""}
+              onChange={(e) => updateCanvaTemplates("template2x2", e.target.value)}
+              placeholder="https://www.canva.com/design/..."
+              className="mt-1"
+              data-testid="input-canva-2x2"
+            />
+          </div>
+          <div>
+            <Label>Mẫu 6 Ảnh (2×3)</Label>
+            <Input
+              value={settings.canvaTemplates?.template2x3 || ""}
+              onChange={(e) => updateCanvaTemplates("template2x3", e.target.value)}
+              placeholder="https://www.canva.com/design/..."
+              className="mt-1"
+              data-testid="input-canva-2x3"
+            />
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Create Frame Guide Links */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Link className="w-5 h-5" />
+            Link Hướng Dẫn Tạo Frame
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div>
+            <Label>Link Photopea</Label>
+            <Input
+              value={settings.createFrameGuide?.photopeaUrl || ""}
+              onChange={(e) => updateCreateFrameGuide("photopeaUrl", e.target.value)}
+              placeholder="https://www.photopea.com"
+              className="mt-1"
+              data-testid="input-photopea-url"
+            />
+          </div>
+          <div>
+            <Label>Link Quảng Cáo Canva Pro (XGiaRe.Com)</Label>
+            <Input
+              value={settings.createFrameGuide?.canvaProUrl || ""}
+              onChange={(e) => updateCreateFrameGuide("canvaProUrl", e.target.value)}
+              placeholder="https://xgiare.com"
+              className="mt-1"
+              data-testid="input-canvapro-url"
             />
           </div>
         </CardContent>

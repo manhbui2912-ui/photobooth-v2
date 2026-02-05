@@ -90,7 +90,7 @@ Preferred communication style: Simple, everyday language.
   - Frame metadata stored in `/data/frames.json`
   - Topic metadata stored in `/data/topics.json`
 - **Default Topics**: Cartoon, Basic, Amazing, University, IDOL, Event, K-Pop, Cute, Vintage, Custom
-- **Site Settings Management**: Edit contact info (email, phone, address), social media links (Facebook, TikTok, Instagram, Zalo, Telegram, YouTube), about page content, and footer text
+- **Site Settings Management**: Edit contact info (email, phone, address), social media links (Facebook, TikTok, Instagram, Zalo, Telegram, YouTube), about page content, footer text, Canva template links, and create-frame guide links
 - **Settings Storage**: `/data/settings.json` with default values
 - **API Endpoints**:
   - `POST /api/admin/verify` - Verify admin key (rate-limited)

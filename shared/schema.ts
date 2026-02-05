@@ -77,6 +77,15 @@ export interface SiteSettings {
     copyright: string;
     slogan: string;
   };
+  canvaTemplates: {
+    template1x4: string;
+    template2x2: string;
+    template2x3: string;
+  };
+  createFrameGuide: {
+    photopeaUrl: string;
+    canvaProUrl: string;
+  };
 }
 
 // Topic/Category types for organizing frames

@@ -44,6 +44,15 @@ const DEFAULT_SETTINGS: SiteSettings = {
     copyright: "© 2026 PhotoBooth Online. All rights reserved.",
     slogan: "Chụp ảnh đẹp, chia sẻ khoảnh khắc",
   },
+  canvaTemplates: {
+    template1x4: "",
+    template2x2: "",
+    template2x3: "",
+  },
+  createFrameGuide: {
+    photopeaUrl: "https://www.photopea.com",
+    canvaProUrl: "https://xgiare.com",
+  },
 };
 
 // Default topics
