@@ -3,6 +3,7 @@ import multer from "multer";
 import path from "path";
 import fs from "fs/promises";
 import { existsSync } from "fs";
+import archiver from "archiver";
 import type { OverlayFrame, Topic, SiteSettings } from "@shared/schema";
 
 const router = Router();
@@ -718,6 +719,288 @@ router.post("/frames/batch-update", adminAuth, async (req: Request, res: Respons
   } catch (error) {
     console.error("Error batch updating frames:", error);
     res.status(500).json({ error: "Failed to update frames" });
+  }
+});
+
+// ============================================
+// STATS & ANALYTICS ENDPOINTS
+// ============================================
+const STATS_DATA_FILE = path.join(DATA_DIR, "stats.json");
+const LOGS_DATA_FILE = path.join(DATA_DIR, "logs.json");
+
+interface DailyStats {
+  [date: string]: number;
+}
+
+interface FrameUsage {
+  [frameId: string]: number;
+}
+
+interface StatsData {
+  totalCaptures: number;
+  dailyStats: DailyStats;
+  frameUsage: FrameUsage;
+}
+
+interface LogEntry {
+  id: string;
+  user: string;
+  action: "upload" | "edit" | "delete" | "batch_delete" | "batch_update" | "toggle_active" | "toggle_featured";
+  frameId?: string;
+  frameName?: string;
+  details?: string;
+  time: string;
+}
+
+// Helper to read/write stats
+async function readStats(): Promise<StatsData> {
+  try {
+    const data = await fs.readFile(STATS_DATA_FILE, "utf-8");
+    return JSON.parse(data);
+  } catch {
+    return { totalCaptures: 0, dailyStats: {}, frameUsage: {} };
+  }
+}
+
+async function writeStats(stats: StatsData): Promise<void> {
+  await fs.writeFile(STATS_DATA_FILE, JSON.stringify(stats, null, 2), "utf-8");
+}
+
+// Helper to read/write logs
+async function readLogs(): Promise<LogEntry[]> {
+  try {
+    const data = await fs.readFile(LOGS_DATA_FILE, "utf-8");
+    return JSON.parse(data);
+  } catch {
+    return [];
+  }
+}
+
+async function writeLogs(logs: LogEntry[]): Promise<void> {
+  await fs.writeFile(LOGS_DATA_FILE, JSON.stringify(logs, null, 2), "utf-8");
+}
+
+// Add log entry helper
+async function addLogEntry(entry: Omit<LogEntry, "id" | "time">): Promise<void> {
+  const logs = await readLogs();
+  const newEntry: LogEntry = {
+    id: `log-${Date.now()}`,
+    ...entry,
+    time: new Date().toISOString(),
+  };
+  logs.unshift(newEntry); // Add to beginning
+  // Keep only last 1000 logs
+  if (logs.length > 1000) logs.length = 1000;
+  await writeLogs(logs);
+}
+
+// GET /stats - Get dashboard statistics
+router.get("/stats", adminAuth, async (_req: Request, res: Response) => {
+  try {
+    const stats = await readStats();
+    const frames = await readFrames();
+    
+    // Calculate additional stats
+    const totalFrames = frames.length;
+    const activeFrames = frames.filter(f => f.isActive !== false).length;
+    const featuredFrames = frames.filter(f => f.isFeatured === true).length;
+    
+    // Get top used frames
+    const frameUsageArray = Object.entries(stats.frameUsage)
+      .map(([id, count]) => {
+        const frame = frames.find(f => f.id === id);
+        return { id, name: frame?.name || id, count };
+      })
+      .sort((a, b) => b.count - a.count)
+      .slice(0, 10);
+    
+    // Get last 30 days stats
+    const last30Days: { date: string; captures: number }[] = [];
+    const now = new Date();
+    for (let i = 29; i >= 0; i--) {
+      const date = new Date(now);
+      date.setDate(date.getDate() - i);
+      const dateStr = date.toISOString().split("T")[0];
+      last30Days.push({
+        date: dateStr,
+        captures: stats.dailyStats[dateStr] || 0,
+      });
+    }
+    
+    res.json({
+      totalCaptures: stats.totalCaptures,
+      totalFrames,
+      activeFrames,
+      featuredFrames,
+      topFrames: frameUsageArray,
+      dailyStats: last30Days,
+      estimatedOnlineUsers: Math.floor(Math.random() * 10) + 1, // Placeholder
+    });
+  } catch (error) {
+    console.error("Error getting stats:", error);
+    res.status(500).json({ error: "Failed to get stats" });
+  }
+});
+
+// POST /stats/capture - Record a capture
+router.post("/stats/capture", async (req: Request, res: Response) => {
+  try {
+    const { frameId } = req.body;
+    const stats = await readStats();
+    
+    // Increment total captures
+    stats.totalCaptures++;
+    
+    // Increment daily stats
+    const today = new Date().toISOString().split("T")[0];
+    stats.dailyStats[today] = (stats.dailyStats[today] || 0) + 1;
+    
+    // Increment frame usage
+    if (frameId) {
+      stats.frameUsage[frameId] = (stats.frameUsage[frameId] || 0) + 1;
+    }
+    
+    await writeStats(stats);
+    res.json({ success: true });
+  } catch (error) {
+    console.error("Error recording capture:", error);
+    res.status(500).json({ error: "Failed to record capture" });
+  }
+});
+
+// GET /logs - Get activity logs
+router.get("/logs", adminAuth, async (req: Request, res: Response) => {
+  try {
+    const { limit = "100", offset = "0", action } = req.query;
+    let logs = await readLogs();
+    
+    // Filter by action if specified
+    if (action && typeof action === "string") {
+      logs = logs.filter(log => log.action === action);
+    }
+    
+    const total = logs.length;
+    const paginatedLogs = logs.slice(Number(offset), Number(offset) + Number(limit));
+    
+    res.json({ logs: paginatedLogs, total });
+  } catch (error) {
+    console.error("Error getting logs:", error);
+    res.status(500).json({ error: "Failed to get logs" });
+  }
+});
+
+// DELETE /logs - Clear logs
+router.delete("/logs", adminAuth, async (_req: Request, res: Response) => {
+  try {
+    await writeLogs([]);
+    res.json({ success: true });
+  } catch (error) {
+    console.error("Error clearing logs:", error);
+    res.status(500).json({ error: "Failed to clear logs" });
+  }
+});
+
+// ============================================
+// BACKUP ENDPOINTS
+// ============================================
+
+// GET /backup/download - Download backup ZIP
+router.get("/backup/download", adminAuth, async (_req: Request, res: Response) => {
+  try {
+    const archive = archiver("zip", { zlib: { level: 9 } });
+    
+    res.setHeader("Content-Type", "application/zip");
+    res.setHeader("Content-Disposition", `attachment; filename=photobooth-backup-${Date.now()}.zip`);
+    
+    archive.pipe(res);
+    
+    // Add data files
+    archive.file(FRAMES_DATA_FILE, { name: "data/frames.json" });
+    archive.file(TOPICS_DATA_FILE, { name: "data/topics.json" });
+    archive.file(SETTINGS_DATA_FILE, { name: "data/settings.json" });
+    archive.file(STATS_DATA_FILE, { name: "data/stats.json" });
+    archive.file(LOGS_DATA_FILE, { name: "data/logs.json" });
+    
+    // Add frames folder
+    archive.directory(FRAMES_DIR, "frames");
+    
+    await archive.finalize();
+  } catch (error) {
+    console.error("Error creating backup:", error);
+    res.status(500).json({ error: "Failed to create backup" });
+  }
+});
+
+// GET /backup/info - Get backup info
+router.get("/backup/info", adminAuth, async (_req: Request, res: Response) => {
+  try {
+    const frames = await readFrames();
+    const stats = await fs.stat(FRAMES_DIR);
+    
+    // Calculate total size of frames folder
+    let totalSize = 0;
+    const files = await fs.readdir(FRAMES_DIR);
+    for (const file of files) {
+      const fileStat = await fs.stat(path.join(FRAMES_DIR, file));
+      totalSize += fileStat.size;
+    }
+    
+    res.json({
+      frameCount: frames.length,
+      imageCount: files.length,
+      totalSize: totalSize,
+      lastModified: stats.mtime,
+    });
+  } catch (error) {
+    console.error("Error getting backup info:", error);
+    res.status(500).json({ error: "Failed to get backup info" });
+  }
+});
+
+// ============================================
+// FRAME BUILDER ENDPOINTS
+// ============================================
+
+// POST /builder/save - Save frame from builder
+router.post("/builder/save", adminAuth, upload.single("image"), async (req: Request, res: Response) => {
+  try {
+    const { name, layout, category } = req.body;
+    
+    if (!req.file) {
+      return res.status(400).json({ error: "No image file provided" });
+    }
+    
+    const frames = await readFrames();
+    const topics = await readTopics();
+    
+    const newFrame: OverlayFrame = {
+      id: `frame-${Date.now()}`,
+      name: name || "Builder Frame",
+      imageUrl: `/frames/${req.file.filename}`,
+      type: "overlay",
+      layout: layout || "1x4",
+      category: category || "custom",
+      topicName: topics.find(t => t.id === category)?.name || "Custom",
+      isActive: true,
+      isFeatured: false,
+    };
+    
+    frames.push(newFrame);
+    await writeFrames(frames);
+    
+    // Log the action
+    await addLogEntry({
+      user: "admin",
+      action: "upload",
+      frameId: newFrame.id,
+      frameName: newFrame.name,
+      details: "Created from Frame Builder",
+    });
+    
+    res.json({ success: true, frame: newFrame });
+  } catch (error) {
+    console.error("Error saving builder frame:", error);
+    res.status(500).json({ error: "Failed to save frame" });
   }
 });
 
