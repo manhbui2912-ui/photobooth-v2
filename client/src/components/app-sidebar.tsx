@@ -1,4 +1,4 @@
-import { Home, Image, Frame, PenTool, Gift, Mail, ChevronDown, Star, Camera, Lightbulb } from "lucide-react";
+import { Home, Image, Frame, PenTool, Mail, ChevronDown, Star, Camera, Lightbulb } from "lucide-react";
 import { Link, useLocation } from "wouter";
 import { cn } from "@/lib/utils";
 import { useState } from "react";
@@ -18,7 +18,6 @@ const menuItems = [
   { icon: Image, label: "Xem Ảnh FeedBack", href: "/feedback" },
   { icon: Frame, label: "Xem Frame", href: "/frames" },
   { icon: PenTool, label: "Tự Tạo Frame Riêng", href: "/create-frame" },
-  { icon: Gift, label: "Đóng Góp Frame", href: "/contribute" },
   { icon: Mail, label: "Liên Hệ", href: "/contact" },
 ];
 

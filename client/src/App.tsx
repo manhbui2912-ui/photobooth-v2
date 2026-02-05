@@ -10,7 +10,6 @@ import PhotoboothPage from "@/pages/photobooth";
 import FeedbackPage from "@/pages/feedback";
 import FramesPage from "@/pages/frames";
 import CreateFramePage from "@/pages/create-frame";
-import ContributePage from "@/pages/contribute";
 import ContactPage from "@/pages/contact";
 import AdminPage from "@/pages/admin";
 
@@ -21,7 +20,6 @@ function Router() {
       <Route path="/feedback" component={FeedbackPage} />
       <Route path="/frames" component={FramesPage} />
       <Route path="/create-frame" component={CreateFramePage} />
-      <Route path="/contribute" component={ContributePage} />
       <Route path="/contact" component={ContactPage} />
       <Route path="/admin" component={AdminPage} />
       <Route component={NotFound} />
