@@ -1,5 +1,5 @@
 import { useState, useMemo } from "react";
-import { Search, Sparkles, Eye, Image } from "lucide-react";
+import { Search, Sparkles, Eye } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -195,57 +195,33 @@ export default function FramesPage() {
                 className="bg-white rounded-xl border-2 border-pink-200 p-3 hover:border-pink-400 hover:shadow-lg transition-all"
                 data-testid={`frame-card-${frame.id}`}
               >
-                {/* Frame Preview Area */}
-                <div className="flex gap-2 mb-3">
-                  {/* Original Frame */}
-                  <div 
-                    className="flex-1 aspect-[3/4] bg-pink-50 rounded-lg overflow-hidden cursor-pointer hover:opacity-80 transition-opacity"
-                    onClick={() => handlePreview(frame, "original")}
-                  >
+                {/* Frame Preview Area - Chỉ hiển thị preview với ảnh mẫu */}
+                <div 
+                  className="aspect-[3/4] bg-gray-100 rounded-lg overflow-hidden cursor-pointer hover:opacity-80 transition-opacity relative mb-3"
+                  onClick={() => handlePreview(frame, "preview")}
+                >
+                  {previewImageUrl ? (
                     <img
-                      src={frame.imageUrl}
-                      alt={frame.name}
-                      className="w-full h-full object-contain"
+                      src={previewImageUrl}
+                      alt="Preview background"
+                      className="absolute inset-0 w-full h-full object-cover"
                     />
-                  </div>
-                  {/* Preview with Sample */}
-                  <div 
-                    className="flex-1 aspect-[3/4] bg-gray-100 rounded-lg overflow-hidden cursor-pointer hover:opacity-80 transition-opacity relative"
-                    onClick={() => handlePreview(frame, "preview")}
-                  >
-                    {previewImageUrl ? (
-                      <img
-                        src={previewImageUrl}
-                        alt="Preview background"
-                        className="absolute inset-0 w-full h-full object-cover"
-                      />
-                    ) : (
-                      <div className="absolute inset-0 bg-gradient-to-b from-gray-200 to-gray-300" />
-                    )}
-                    <img
-                      src={frame.imageUrl}
-                      alt={frame.name}
-                      className="w-full h-full object-contain absolute inset-0"
-                    />
-                  </div>
+                  ) : (
+                    <div className="absolute inset-0 bg-gradient-to-b from-gray-200 to-gray-300" />
+                  )}
+                  <img
+                    src={frame.imageUrl}
+                    alt={frame.name}
+                    className="w-full h-full object-contain absolute inset-0"
+                  />
                 </div>
 
-                {/* Action Buttons */}
-                <div className="flex gap-2 mb-2">
+                {/* Action Button - Chỉ nút Xem trước */}
+                <div className="mb-2">
                   <Button
                     size="sm"
                     variant="outline"
-                    className="flex-1 text-xs bg-pink-500 text-white border-pink-500 hover:bg-pink-600"
-                    onClick={() => handlePreview(frame, "original")}
-                    data-testid={`button-original-${frame.id}`}
-                  >
-                    <Image className="w-3 h-3 mr-1" />
-                    Khung Gốc
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    className="flex-1 text-xs border-pink-300 text-pink-600 hover:bg-pink-50"
+                    className="w-full text-xs bg-pink-500 text-white border-pink-500 hover:bg-pink-600"
                     onClick={() => handlePreview(frame, "preview")}
                     data-testid={`button-preview-${frame.id}`}
                   >
