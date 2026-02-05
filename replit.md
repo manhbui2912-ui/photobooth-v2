@@ -90,7 +90,7 @@ Preferred communication style: Simple, everyday language.
   - Frame metadata stored in `/data/frames.json`
   - Topic metadata stored in `/data/topics.json`
 - **Default Topics**: Cartoon, Basic, Amazing, University, IDOL, Event, K-Pop, Cute, Vintage, Custom
-- **Site Settings Management**: Edit contact info (email, phone, address), social media links (Facebook, TikTok, Instagram, Zalo, Telegram, YouTube), about page content, footer text, Canva template links, and create-frame guide links
+- **Site Settings Management**: Edit contact info (email, phone, address), social media links (Facebook, TikTok, Instagram, Zalo, Telegram, YouTube), about page content, footer text, Canva template links, create-frame guide links, and default frame preview image
 - **Settings Storage**: `/data/settings.json` with default values
 - **API Endpoints**:
   - `POST /api/admin/verify` - Verify admin key (rate-limited)
@@ -106,7 +106,10 @@ Preferred communication style: Simple, everyday language.
   - `DELETE /api/admin/topics/:id` - Delete topic (protected if frames use it)
   - `GET /api/settings` - Get site settings (public)
   - `PUT /api/admin/settings` - Update site settings (requires x-admin-key header)
-- **Upload Constraints**: PNG only, 10MB max file size
+  - `POST /api/admin/preview-image` - Upload default frame preview image (PNG/JPG/WebP)
+  - `DELETE /api/admin/preview-image` - Delete default frame preview image
+- **Frame Preview Image**: Default background image for frame previews in Frame Library, configurable in admin settings
+- **Upload Constraints**: PNG only for frames, PNG/JPG/WebP for preview images, 10MB max file size
 
 ### User Frame Picker
 - **Layout Filter**: Dropdown to filter frames by layout (1x2, 1x3, 1x4, 2x2, or all)
