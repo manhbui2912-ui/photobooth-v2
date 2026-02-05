@@ -1,5 +1,5 @@
 import { useState, useMemo, useEffect } from "react";
-import { Upload, Search, X, ImageIcon } from "lucide-react";
+import { Upload, Search, X, ImageIcon, Filter } from "lucide-react";
 import kpopPurpleFrame from "@/assets/frames/kpop-purple-1x4.png";
 import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
@@ -8,7 +8,7 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
-import { type OverlayFrame, type LayoutId } from "@shared/schema";
+import { type OverlayFrame, type LayoutId, type Topic } from "@shared/schema";
 import { useToast } from "@/hooks/use-toast";
 
 interface CaptureFrameSelectorProps {
@@ -21,13 +21,13 @@ interface CaptureFrameSelectorProps {
   currentLayout: LayoutId;
 }
 
-const categories = [
-  { value: "all", label: "Tất Cả Frame" },
-  { value: "basic", label: "Cơ bản" },
-  { value: "cute", label: "Dễ thương" },
-  { value: "vintage", label: "Vintage" },
-  { value: "kpop", label: "K-Pop" },
-  { value: "custom", label: "Tự tạo" },
+// Layout options for filtering
+const layoutOptions = [
+  { value: "all", label: "Tất cả Layout" },
+  { value: "1x2", label: "Khung Của Layout 1×2" },
+  { value: "1x3", label: "Khung Của Layout 1×3" },
+  { value: "1x4", label: "Khung Của Layout 1×4" },
+  { value: "2x2", label: "Khung Của Layout 2×2" },
 ];
 
 // SVG overlay frames for alignment assistance
@@ -98,12 +98,33 @@ export default function CaptureFrameSelector({
   currentLayout,
 }: CaptureFrameSelectorProps) {
   const [searchQuery, setSearchQuery] = useState("");
-  const [selectedCategory, setSelectedCategory] = useState("all");
+  const [selectedLayoutFilter, setSelectedLayoutFilter] = useState(currentLayout as string);
+  const [selectedTopicFilter, setSelectedTopicFilter] = useState("all");
   const { toast } = useToast();
 
-  // Fetch custom frames from API
+  // Update layout filter when currentLayout changes
+  useEffect(() => {
+    setSelectedLayoutFilter(currentLayout);
+  }, [currentLayout]);
+
+  // Fetch topics from API
+  const { data: topics = [] } = useQuery<Topic[]>({
+    queryKey: ["/api/topics"],
+  });
+
+  // Fetch custom frames from API with filtering
   const { data: apiFrames = [], isLoading: isLoadingFrames } = useQuery<OverlayFrame[]>({
-    queryKey: ["/api/custom-frames"],
+    queryKey: ["/api/custom-frames", selectedLayoutFilter, selectedTopicFilter],
+    queryFn: async () => {
+      let url = "/api/custom-frames";
+      const params = new URLSearchParams();
+      if (selectedLayoutFilter !== "all") params.append("layout", selectedLayoutFilter);
+      if (selectedTopicFilter !== "all") params.append("topic", selectedTopicFilter);
+      if (params.toString()) url += `?${params.toString()}`;
+      const res = await fetch(url);
+      if (!res.ok) return [];
+      return res.json();
+    },
   });
 
   const allFrames = useMemo(() => {
@@ -114,11 +135,11 @@ export default function CaptureFrameSelector({
   const filteredFrames = useMemo(() => {
     return allFrames.filter((frame) => {
       const matchesSearch = frame.name.toLowerCase().includes(searchQuery.toLowerCase());
-      const matchesCategory = selectedCategory === "all" || frame.category === selectedCategory;
-      const matchesLayout = frame.layout === currentLayout;
-      return matchesSearch && matchesCategory && matchesLayout;
+      const matchesLayout = selectedLayoutFilter === "all" || frame.layout === selectedLayoutFilter;
+      const matchesTopic = selectedTopicFilter === "all" || frame.category === selectedTopicFilter;
+      return matchesSearch && matchesLayout && matchesTopic;
     });
-  }, [allFrames, searchQuery, selectedCategory, currentLayout]);
+  }, [allFrames, searchQuery, selectedLayoutFilter, selectedTopicFilter]);
 
   const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -154,55 +175,86 @@ export default function CaptureFrameSelector({
     e.target.value = "";
   };
 
-  const layoutName = currentLayout === "2x2" ? "2x2 Grid" : `1x${currentLayout.split("x")[1]} Strips`;
+  const getLayoutDisplayName = (layout: string) => {
+    if (layout === "all") return "Tất cả";
+    if (layout === "2x2") return "2x2 Grid";
+    return `1x${layout.split("x")[1]} Strips`;
+  };
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-4xl max-h-[85vh] p-0 flex flex-col">
         <DialogHeader className="p-4 pb-0 flex-shrink-0">
-          <DialogTitle className="text-lg font-semibold">Chọn Khung Hỗ Trợ Chụp</DialogTitle>
+          <DialogTitle className="text-lg font-semibold flex items-center gap-2">
+            <Filter className="w-5 h-5 text-pink-500" />
+            Chọn Khung Hỗ Trợ Chụp
+          </DialogTitle>
         </DialogHeader>
 
-        <div className="px-4 py-2 space-y-2 flex-shrink-0">
-          <div className="bg-green-100 border border-green-300 rounded-lg p-3 text-sm text-green-800">
-            Tính năng này giúp bạn xem trước khung và căn chỉnh góc chụp dễ dàng hơn (Chỉ Hoạt Động Với Layout {layoutName}).
-          </div>
-          <div className="bg-amber-50 border border-amber-200 rounded-lg p-2 text-xs text-amber-700">
-            Chọn khung hướng dẫn có sẵn hoặc tải lên khung PNG trong suốt của riêng bạn!
+        <div className="px-4 py-2 flex-shrink-0">
+          <div className="text-center text-sm text-pink-600 mb-3">
+            Ấn vào các frame để xem rõ hơn
           </div>
         </div>
 
-        <div className="flex items-center gap-3 px-4 flex-shrink-0">
-          <Select value={selectedCategory} onValueChange={setSelectedCategory}>
-            <SelectTrigger className="w-[180px]" data-testid="select-frame-category">
-              <SelectValue />
+        {/* Filter Section - Layout and Topic Dropdowns */}
+        <div className="px-4 pb-3 space-y-2 flex-shrink-0">
+          {/* Layout Filter */}
+          <Select value={selectedLayoutFilter} onValueChange={setSelectedLayoutFilter}>
+            <SelectTrigger 
+              className="w-full border-pink-200 bg-pink-50/50" 
+              data-testid="filter-frame-layout"
+            >
+              <SelectValue placeholder="Chọn Layout" />
             </SelectTrigger>
             <SelectContent>
-              {categories.map((cat) => (
-                <SelectItem key={cat.value} value={cat.value}>
-                  {cat.label}
+              {layoutOptions.map((opt) => (
+                <SelectItem key={opt.value} value={opt.value}>
+                  {opt.label}
                 </SelectItem>
               ))}
             </SelectContent>
           </Select>
 
-          <div className="relative flex-1">
+          {/* Topic/Category Filter */}
+          <Select value={selectedTopicFilter} onValueChange={setSelectedTopicFilter}>
+            <SelectTrigger 
+              className="w-full border-pink-200 bg-pink-50/50" 
+              data-testid="filter-frame-topic"
+            >
+              <SelectValue placeholder="Chọn Danh mục" />
+            </SelectTrigger>
+            <SelectContent>
+              {topics.map((topic) => (
+                <SelectItem key={topic.id} value={topic.id}>
+                  {topic.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+
+        {/* Search */}
+        <div className="px-4 pb-3 flex-shrink-0">
+          <div className="relative">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
             <Input
               placeholder="Tìm kiếm tên khung..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="pl-10"
+              className="pl-10 border-pink-200"
               data-testid="input-search-frame"
             />
           </div>
         </div>
 
+        {/* Frame Grid */}
         <ScrollArea className="flex-1 min-h-0 px-4">
-          <div className="grid grid-cols-6 gap-3 pb-4">
-            <label className="flex flex-col items-center justify-center gap-2 p-4 border-2 border-dashed border-gray-300 rounded-lg cursor-pointer hover:border-pink-400 hover:bg-pink-50 transition-colors">
-              <Upload className="w-8 h-8 text-gray-400" />
-              <span className="text-xs text-gray-500 text-center">Tải lên khung của bạn</span>
+          <div className="grid grid-cols-4 md:grid-cols-5 lg:grid-cols-6 gap-3 pb-4">
+            {/* Upload Button */}
+            <label className="flex flex-col items-center justify-center gap-2 p-4 border-2 border-dashed border-pink-300 rounded-lg cursor-pointer hover:border-pink-500 hover:bg-pink-50 transition-colors aspect-[3/4]">
+              <Upload className="w-8 h-8 text-pink-400" />
+              <span className="text-xs text-pink-500 text-center">Tải lên khung</span>
               <input
                 type="file"
                 accept="image/png"
@@ -212,6 +264,7 @@ export default function CaptureFrameSelector({
               />
             </label>
 
+            {/* Frame Items */}
             {filteredFrames.map((frame) => (
               <Button
                 key={frame.id}
@@ -223,15 +276,15 @@ export default function CaptureFrameSelector({
                 }}
                 disabled={!frame.imageUrl}
                 className={cn(
-                  "relative flex flex-col items-center p-2 h-auto rounded-lg border-2 transition-all",
+                  "relative flex flex-col items-center p-2 h-auto rounded-lg border-2 transition-all aspect-[3/4]",
                   selectedFrame?.id === frame.id
-                    ? "border-pink-500 bg-pink-50"
-                    : "border-gray-200",
+                    ? "border-pink-500 bg-pink-50 ring-2 ring-pink-300"
+                    : "border-gray-200 hover:border-pink-300",
                   !frame.imageUrl && "opacity-50 cursor-not-allowed"
                 )}
                 data-testid={`button-capture-frame-${frame.id}`}
               >
-                <div className="w-full aspect-[3/4] bg-gray-100 rounded flex items-center justify-center overflow-hidden">
+                <div className="w-full flex-1 bg-gray-100 rounded flex items-center justify-center overflow-hidden">
                   {frame.imageUrl ? (
                     <img
                       src={frame.imageUrl}
@@ -241,31 +294,39 @@ export default function CaptureFrameSelector({
                   ) : (
                     <div className="w-full h-full border-2 border-dashed border-gray-300 rounded flex flex-col items-center justify-center gap-1">
                       <ImageIcon className="w-4 h-4 text-gray-300" />
-                      <div className="text-[10px] text-gray-400">Placeholder</div>
                     </div>
                   )}
                 </div>
-                <span className="mt-1 text-xs text-gray-700 truncate w-full text-center">
+                <span className="mt-1 text-xs text-gray-700 truncate w-full text-center font-medium">
                   {frame.name}
                 </span>
               </Button>
             ))}
 
-            {filteredFrames.length === 0 && (
-              <div className="col-span-6 py-12 text-center text-gray-500">
-                <p>Không có khung nào cho layout {layoutName}</p>
-                <p className="text-sm mt-1">Hãy tải lên khung PNG của bạn!</p>
+            {/* Empty State */}
+            {filteredFrames.length === 0 && !isLoadingFrames && (
+              <div className="col-span-full py-12 text-center text-gray-500">
+                <p className="font-medium">Không có khung nào phù hợp</p>
+                <p className="text-sm mt-1">Thử thay đổi bộ lọc hoặc tải lên khung PNG của bạn!</p>
+              </div>
+            )}
+
+            {/* Loading State */}
+            {isLoadingFrames && (
+              <div className="col-span-full py-8 text-center text-gray-400">
+                <p>Đang tải khung...</p>
               </div>
             )}
           </div>
         </ScrollArea>
 
-        <div className="flex items-center justify-between p-4 border-t flex-shrink-0">
+        {/* Footer */}
+        <div className="flex items-center justify-between p-4 border-t bg-gray-50/50 flex-shrink-0">
           <div className="text-sm text-gray-500">
             {selectedFrame ? (
               <span>Đang chọn: <strong className="text-pink-600">{selectedFrame.name}</strong></span>
             ) : (
-              <span>Chưa chọn khung hỗ trợ</span>
+              <span className="text-gray-400">Chưa chọn khung hỗ trợ</span>
             )}
           </div>
           <div className="flex gap-2">
@@ -273,6 +334,7 @@ export default function CaptureFrameSelector({
               <Button
                 variant="outline"
                 onClick={() => onSelectFrame(null)}
+                className="border-pink-200"
                 data-testid="button-clear-capture-frame"
               >
                 <X className="w-4 h-4 mr-1" />
@@ -281,7 +343,7 @@ export default function CaptureFrameSelector({
             )}
             <Button
               onClick={() => onOpenChange(false)}
-              className="bg-pink-500 text-white"
+              className="bg-pink-500 hover:bg-pink-600 text-white"
               data-testid="button-apply-capture-frame"
             >
               Áp dụng

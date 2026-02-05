@@ -1,0 +1,46 @@
+[
+  {
+    "id": "all",
+    "name": "Tất Cả Danh Mục"
+  },
+  {
+    "id": "cartoon",
+    "name": "Frame Cartoon"
+  },
+  {
+    "id": "basic",
+    "name": "Frame Basic"
+  },
+  {
+    "id": "amazing",
+    "name": "Frame Amazing ⭐"
+  },
+  {
+    "id": "university",
+    "name": "Frame Đại Học"
+  },
+  {
+    "id": "idol",
+    "name": "Frame IDOL Hoạt Hoa"
+  },
+  {
+    "id": "event",
+    "name": "Frame Sự Kiện"
+  },
+  {
+    "id": "kpop",
+    "name": "Frame Chụp Cùng Idol"
+  },
+  {
+    "id": "cute",
+    "name": "Frame Cute"
+  },
+  {
+    "id": "vintage",
+    "name": "Frame Vintage"
+  },
+  {
+    "id": "custom",
+    "name": "Custom"
+  }
+]
