@@ -1,4 +1,4 @@
-import { type EffectId } from "@shared/schema";
+import { type EffectId, type OverlayFrame } from "@shared/schema";
 
 interface RenderStripOptions {
   photos: string[];
@@ -8,20 +8,21 @@ interface RenderStripOptions {
     borderColor: string;
     borderWidth: number;
   };
+  overlayFrame?: OverlayFrame | null;
 }
 
 export async function renderPhotoStrip(options: RenderStripOptions): Promise<string> {
-  const { photos, filter, effects, frame } = options;
+  const { photos, filter, effects, frame, overlayFrame } = options;
   
   // Constants for the strip layout
   const photoWidth = 400;
   const photoHeight = 300;
-  const padding = frame.borderWidth;
+  const padding = overlayFrame ? 10 : frame.borderWidth;
   const gap = 8;
   
   // Calculate canvas dimensions
   const canvasWidth = photoWidth + (padding * 2);
-  const canvasHeight = (photoHeight * photos.length) + (gap * (photos.length - 1)) + (padding * 2) + 60; // Extra for branding
+  const canvasHeight = (photoHeight * photos.length) + (gap * (photos.length - 1)) + (padding * 2) + (overlayFrame ? 0 : 60); // Extra for branding when no overlay
   
   // Create canvas
   const canvas = document.createElement("canvas");
@@ -31,9 +32,15 @@ export async function renderPhotoStrip(options: RenderStripOptions): Promise<str
   
   if (!ctx) throw new Error("Could not get canvas context");
   
-  // Draw frame background
-  ctx.fillStyle = frame.borderColor;
-  ctx.fillRect(0, 0, canvasWidth, canvasHeight);
+  // Draw frame background (only if not using overlay frame)
+  if (!overlayFrame) {
+    ctx.fillStyle = frame.borderColor;
+    ctx.fillRect(0, 0, canvasWidth, canvasHeight);
+  } else {
+    // White background for overlay frames
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, 0, canvasWidth, canvasHeight);
+  }
   
   // Load and draw each photo
   for (let i = 0; i < photos.length; i++) {
@@ -78,21 +85,31 @@ export async function renderPhotoStrip(options: RenderStripOptions): Promise<str
     }
   }
   
-  // Draw branding
-  const brandingY = canvasHeight - 50;
-  const textColor = frame.borderColor === "#1a1a1a" || frame.borderColor === "#9d4edd" ? "#ffffff" : "#333333";
-  
-  ctx.fillStyle = textColor;
-  ctx.font = "bold 14px 'Plus Jakarta Sans', sans-serif";
-  ctx.textAlign = "center";
-  ctx.globalAlpha = 0.6;
-  ctx.fillText("PhotoBooth", canvasWidth / 2, brandingY + 15);
-  
-  ctx.font = "10px 'Plus Jakarta Sans', sans-serif";
-  ctx.globalAlpha = 0.4;
-  const now = new Date();
-  ctx.fillText(now.toLocaleDateString("vi-VN"), canvasWidth / 2, brandingY + 30);
-  ctx.globalAlpha = 1;
+  // Draw overlay frame on top if exists
+  if (overlayFrame) {
+    try {
+      const overlayImg = await loadImage(overlayFrame.imageUrl);
+      ctx.drawImage(overlayImg, 0, 0, canvasWidth, canvasHeight);
+    } catch (err) {
+      console.error("Failed to load overlay frame:", err);
+    }
+  } else {
+    // Draw branding only when not using overlay
+    const brandingY = canvasHeight - 50;
+    const textColor = frame.borderColor === "#1a1a1a" || frame.borderColor === "#9d4edd" ? "#ffffff" : "#333333";
+    
+    ctx.fillStyle = textColor;
+    ctx.font = "bold 14px 'Plus Jakarta Sans', sans-serif";
+    ctx.textAlign = "center";
+    ctx.globalAlpha = 0.6;
+    ctx.fillText("PhotoBooth", canvasWidth / 2, brandingY + 15);
+    
+    ctx.font = "10px 'Plus Jakarta Sans', sans-serif";
+    ctx.globalAlpha = 0.4;
+    const now = new Date();
+    ctx.fillText(now.toLocaleDateString("vi-VN"), canvasWidth / 2, brandingY + 30);
+    ctx.globalAlpha = 1;
+  }
   
   return canvas.toDataURL("image/jpeg", 0.95);
 }
@@ -100,6 +117,7 @@ export async function renderPhotoStrip(options: RenderStripOptions): Promise<str
 function loadImage(src: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
     const img = new Image();
+    img.crossOrigin = "anonymous";
     img.onload = () => resolve(img);
     img.onerror = reject;
     img.src = src;

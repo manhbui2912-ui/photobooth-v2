@@ -1,7 +1,6 @@
-import { Upload, X, ImagePlus } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { X, ImagePlus } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { type EffectId } from "@shared/schema";
+import { type EffectId, type OverlayFrame } from "@shared/schema";
 
 interface PhotoStripProps {
   photos: string[];
@@ -14,6 +13,7 @@ interface PhotoStripProps {
     borderColor: string;
     borderWidth: number;
   };
+  overlayFrame?: OverlayFrame | null;
   onUpload: (index: number) => void;
   onRemove: (index: number) => void;
 }
@@ -24,6 +24,7 @@ export default function PhotoStrip({
   filter,
   effects,
   frame,
+  overlayFrame,
   onUpload,
   onRemove,
 }: PhotoStripProps) {
@@ -97,75 +98,91 @@ export default function PhotoStrip({
       <div
         className="relative shadow-2xl"
         style={{
-          backgroundColor: frame.borderColor,
-          padding: `${frame.borderWidth}px`,
+          backgroundColor: overlayFrame ? "transparent" : frame.borderColor,
+          padding: overlayFrame ? "0" : `${frame.borderWidth}px`,
           borderRadius: "4px",
         }}
       >
-        <div className="flex flex-col gap-2">
-          {Array.from({ length: maxPhotos }).map((_, index) => {
-            const photo = photos[index];
-            
-            return (
-              <div
-                key={index}
-                className="relative w-48 h-36 bg-black/20 rounded-sm overflow-hidden group"
-                style={getEffectStyles()}
-              >
-                {photo ? (
-                  <>
-                    <img
-                      src={photo}
-                      alt={`Photo ${index + 1}`}
-                      className="w-full h-full object-cover"
-                      style={{ filter }}
-                      data-testid={`img-photo-${index}`}
-                    />
-                    
-                    {/* Effect overlays */}
-                    {renderEffectOverlays()}
+        {/* Photos grid */}
+        <div className="relative">
+          <div className="flex flex-col gap-2" style={{ padding: overlayFrame ? "8px" : "0" }}>
+            {Array.from({ length: maxPhotos }).map((_, index) => {
+              const photo = photos[index];
+              
+              return (
+                <div
+                  key={index}
+                  className="relative w-48 h-36 bg-black/20 rounded-sm overflow-hidden group"
+                  style={getEffectStyles()}
+                >
+                  {photo ? (
+                    <>
+                      <img
+                        src={photo}
+                        alt={`Photo ${index + 1}`}
+                        className="w-full h-full object-cover"
+                        style={{ filter }}
+                        data-testid={`img-photo-${index}`}
+                      />
+                      
+                      {/* Effect overlays */}
+                      {renderEffectOverlays()}
 
-                    {/* Timestamp overlay */}
-                    {effects.includes("timestamp") && (
-                      <div className="absolute bottom-2 right-2 bg-black/50 px-2 py-0.5 rounded text-white text-xs font-mono">
-                        {getTimestamp()}
-                      </div>
-                    )}
+                      {/* Timestamp overlay */}
+                      {effects.includes("timestamp") && (
+                        <div className="absolute bottom-2 right-2 bg-black/50 px-2 py-0.5 rounded text-white text-xs font-mono">
+                          {getTimestamp()}
+                        </div>
+                      )}
 
-                    {/* Remove button */}
+                      {/* Remove button */}
+                      <button
+                        onClick={() => onRemove(index)}
+                        className="absolute top-1 right-1 w-6 h-6 rounded-full bg-black/60 text-white opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center"
+                        data-testid={`button-remove-photo-${index}`}
+                      >
+                        <X className="w-3 h-3" />
+                      </button>
+                    </>
+                  ) : (
                     <button
-                      onClick={() => onRemove(index)}
-                      className="absolute top-1 right-1 w-6 h-6 rounded-full bg-black/60 text-white opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center"
-                      data-testid={`button-remove-photo-${index}`}
+                      onClick={() => onUpload(index)}
+                      className="w-full h-full flex flex-col items-center justify-center text-white/40 hover:text-white/60 hover:bg-white/5 transition-colors"
+                      data-testid={`button-upload-slot-${index}`}
                     >
-                      <X className="w-3 h-3" />
+                      <ImagePlus className="w-8 h-8 mb-1" />
+                      <span className="text-xs">Ảnh {index + 1}</span>
                     </button>
-                  </>
-                ) : (
-                  <button
-                    onClick={() => onUpload(index)}
-                    className="w-full h-full flex flex-col items-center justify-center text-white/40 hover:text-white/60 hover:bg-white/5 transition-colors"
-                    data-testid={`button-upload-slot-${index}`}
-                  >
-                    <ImagePlus className="w-8 h-8 mb-1" />
-                    <span className="text-xs">Ảnh {index + 1}</span>
-                  </button>
-                )}
-              </div>
-            );
-          })}
+                  )}
+                </div>
+              );
+            })}
+          </div>
+
+          {/* Overlay frame on top */}
+          {overlayFrame && (
+            <div className="absolute inset-0 pointer-events-none z-10">
+              <img 
+                src={overlayFrame.imageUrl} 
+                alt={overlayFrame.name}
+                className="w-full h-full object-contain"
+              />
+            </div>
+          )}
         </div>
 
-        {/* Branding */}
-        <div 
-          className="text-center mt-2 pb-1"
-          style={{ 
-            color: frame.borderColor === "#1a1a1a" || frame.borderColor === "#9d4edd" ? "#ffffff" : "#333333" 
-          }}
-        >
-          <p className="text-xs font-medium opacity-60">PhotoBooth</p>
-          <p className="text-[10px] opacity-40">{getTimestamp()}</p>
-        </div>
+        {/* Branding (only when not using overlay frame) */}
+        {!overlayFrame && (
+          <div 
+            className="text-center mt-2 pb-1"
+            style={{ 
+              color: frame.borderColor === "#1a1a1a" || frame.borderColor === "#9d4edd" ? "#ffffff" : "#333333" 
+            }}
+          >
+            <p className="text-xs font-medium opacity-60">PhotoBooth</p>
+            <p className="text-[10px] opacity-40">{getTimestamp()}</p>
+          </div>
+        )}
       </div>
 
       {/* Photo count indicator */}

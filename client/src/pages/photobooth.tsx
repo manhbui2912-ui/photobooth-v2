@@ -4,12 +4,13 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { filters, effects, frames, type FilterId, type EffectId, type FrameId } from "@shared/schema";
+import { filters, effects, frames, basicFrames, type FilterId, type EffectId, type FrameId, type OverlayFrame } from "@shared/schema";
 import CameraView from "@/components/photobooth/camera-view";
 import PhotoStrip from "@/components/photobooth/photo-strip";
 import FilterSelector from "@/components/photobooth/filter-selector";
 import EffectsSelector from "@/components/photobooth/effects-selector";
 import FrameSelector from "@/components/photobooth/frame-selector";
+import FrameLibrary from "@/components/photobooth/frame-library";
 import CountdownOverlay from "@/components/photobooth/countdown-overlay";
 import { useToast } from "@/hooks/use-toast";
 import { renderPhotoStrip, downloadImage } from "@/lib/canvas-utils";
@@ -21,6 +22,8 @@ export default function PhotoboothPage() {
   const [selectedFilter, setSelectedFilter] = useState<FilterId>("normal");
   const [selectedEffects, setSelectedEffects] = useState<EffectId[]>([]);
   const [selectedFrame, setSelectedFrame] = useState<FrameId>("classic");
+  const [selectedOverlayFrame, setSelectedOverlayFrame] = useState<OverlayFrame | null>(null);
+  const [customFrames, setCustomFrames] = useState<OverlayFrame[]>([]);
   const [isCapturing, setIsCapturing] = useState(false);
   const [countdown, setCountdown] = useState<number | null>(null);
   const [countdownDuration, setCountdownDuration] = useState(3);
@@ -130,6 +133,7 @@ export default function PhotoboothPage() {
         filter: currentFilter.cssFilter,
         effects: selectedEffects,
         frame: currentFrame,
+        overlayFrame: selectedOverlayFrame,
       });
       
       const filename = `photobooth-${Date.now()}.jpg`;
@@ -148,7 +152,7 @@ export default function PhotoboothPage() {
     } finally {
       setIsDownloading(false);
     }
-  }, [photos, currentFilter.cssFilter, selectedEffects, currentFrame, isDownloading, toast]);
+  }, [photos, currentFilter.cssFilter, selectedEffects, currentFrame, selectedOverlayFrame, isDownloading, toast]);
 
   const toggleEffect = useCallback((effectId: EffectId) => {
     setSelectedEffects(prev => 
@@ -160,6 +164,11 @@ export default function PhotoboothPage() {
 
   const removePhoto = useCallback((index: number) => {
     setPhotos(prev => prev.filter((_, i) => i !== index));
+  }, []);
+
+  const handleUploadFrame = useCallback((frame: OverlayFrame) => {
+    setCustomFrames(prev => [...prev, frame]);
+    setSelectedOverlayFrame(frame);
   }, []);
 
   return (
@@ -296,10 +305,33 @@ export default function PhotoboothPage() {
               </TabsContent>
 
               <TabsContent value="frames" className="mt-4">
-                <FrameSelector 
-                  selected={selectedFrame}
-                  onSelect={setSelectedFrame}
-                />
+                <div className="space-y-4">
+                  <FrameSelector 
+                    selected={selectedFrame}
+                    onSelect={(id) => {
+                      setSelectedFrame(id);
+                      setSelectedOverlayFrame(null);
+                    }}
+                  />
+                  <FrameLibrary
+                    selectedFrame={selectedFrame}
+                    selectedOverlayFrame={selectedOverlayFrame}
+                    customFrames={customFrames}
+                    onSelectBasicFrame={(id) => {
+                      setSelectedFrame(id);
+                      setSelectedOverlayFrame(null);
+                    }}
+                    onSelectOverlayFrame={setSelectedOverlayFrame}
+                    onUploadFrame={handleUploadFrame}
+                  />
+                  {selectedOverlayFrame && (
+                    <div className="p-3 rounded-lg bg-pink-500/20 border border-pink-500/30">
+                      <p className="text-sm text-white/80">
+                        Đang dùng overlay: <span className="font-medium text-pink-300">{selectedOverlayFrame.name}</span>
+                      </p>
+                    </div>
+                  )}
+                </div>
               </TabsContent>
             </Tabs>
           </div>
@@ -348,6 +380,7 @@ export default function PhotoboothPage() {
                 filter={currentFilter.cssFilter}
                 effects={selectedEffects}
                 frame={currentFrame}
+                overlayFrame={selectedOverlayFrame}
                 onUpload={handleUpload}
                 onRemove={removePhoto}
               />

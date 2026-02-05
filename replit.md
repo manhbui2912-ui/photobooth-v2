@@ -39,8 +39,14 @@ Preferred communication style: Simple, everyday language.
 ### Key Design Patterns
 - **Monorepo Structure**: Client, server, and shared code in single repository
 - **Type Safety**: End-to-end TypeScript with shared types between frontend and backend
-- **Component-Based UI**: Modular photobooth components (CameraView, PhotoStrip, FilterSelector, etc.)
-- **Canvas Rendering**: Client-side canvas manipulation for photo strip generation with effects
+- **Component-Based UI**: Modular photobooth components (CameraView, PhotoStrip, FilterSelector, FrameLibrary, etc.)
+- **Canvas Rendering**: Client-side canvas manipulation for photo strip generation with effects and overlay frames
+
+### Frame System
+- **Basic Frames**: Border-style frames with solid colors (classic, modern, vintage, neon, pastel)
+- **Overlay Frames**: PNG images with transparency that overlay on top of photo strips
+- **Custom Uploads**: Users can upload custom PNG overlay frames (must be transparent background, 1x4 vertical layout)
+- **Layout**: Currently supports 1x4 layout (4 photos stacked vertically)
 
 ## External Dependencies
 

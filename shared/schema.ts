@@ -44,17 +44,50 @@ export const effects = [
 
 export type EffectId = typeof effects[number]["id"];
 
-// Frame types
-export const frames = [
-  { id: "classic", name: "Classic White", borderColor: "#ffffff", borderWidth: 12 },
-  { id: "black", name: "Elegant Black", borderColor: "#1a1a1a", borderWidth: 12 },
-  { id: "pink", name: "Sweet Pink", borderColor: "#ffc0cb", borderWidth: 12 },
-  { id: "vintage", name: "Vintage Cream", borderColor: "#f5f5dc", borderWidth: 14 },
-  { id: "neon", name: "Neon Purple", borderColor: "#9d4edd", borderWidth: 10 },
-  { id: "minimal", name: "Minimal", borderColor: "#f8f8f8", borderWidth: 6 },
+// Basic frame types (simple border frames)
+export const basicFrames = [
+  { id: "classic", name: "Classic White", borderColor: "#ffffff", borderWidth: 12, type: "basic" as const },
+  { id: "black", name: "Elegant Black", borderColor: "#1a1a1a", borderWidth: 12, type: "basic" as const },
+  { id: "pink", name: "Sweet Pink", borderColor: "#ffc0cb", borderWidth: 12, type: "basic" as const },
+  { id: "vintage", name: "Vintage Cream", borderColor: "#f5f5dc", borderWidth: 14, type: "basic" as const },
+  { id: "neon", name: "Neon Purple", borderColor: "#9d4edd", borderWidth: 10, type: "basic" as const },
+  { id: "minimal", name: "Minimal", borderColor: "#f8f8f8", borderWidth: 6, type: "basic" as const },
 ] as const;
 
-export type FrameId = typeof frames[number]["id"];
+// Overlay frame types (PNG frames that overlay on photos)
+export interface OverlayFrame {
+  id: string;
+  name: string;
+  imageUrl: string;
+  type: "overlay";
+  layout: "1x4" | "2x2" | "2x3";
+  category: string;
+}
+
+// Combined frame type
+export type Frame = typeof basicFrames[number] | OverlayFrame;
+export type FrameId = string;
+
+// For backward compatibility
+export const frames = basicFrames;
+
+// Custom frames table for user uploads
+export const customFrames = pgTable("custom_frames", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  name: text("name").notNull(),
+  imageUrl: text("image_url").notNull(),
+  layout: text("layout").notNull().default("1x4"),
+  category: text("category").notNull().default("custom"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const insertCustomFrameSchema = createInsertSchema(customFrames).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type InsertCustomFrame = z.infer<typeof insertCustomFrameSchema>;
+export type CustomFrame = typeof customFrames.$inferSelect;
 
 // Layout types
 export const layouts = [
