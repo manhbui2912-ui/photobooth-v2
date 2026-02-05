@@ -63,6 +63,26 @@ Communication style: Simple, easy-to-understand language.
 - **File Storage**: Frames in `/public/frames/`, frame metadata in `/data/frames.json`, topic metadata in `/data/topics.json`.
 - **Website Settings**: Editable contact info (email, phone, address), social media links, about page content, footer text, Canva template link, frame creation guide link, and default frame preview image. Settings stored in `/data/settings.json`.
 
+### Admin Dashboard PRO (New Features)
+- **Dashboard Tab**: Analytics overview with total captures, total frames, active frames, featured frames count. Includes 30-day chart visualization and top used frames table.
+- **Activity Logs Tab**: Complete audit trail of all admin actions (upload, edit, delete, toggle, batch operations). Filterable by action type, with pagination support. Stored in `/data/logs.json` (max 1000 entries).
+- **Frame Builder Tab**: Online canvas-based frame creation tool. Features include:
+  - Upload background image
+  - Add text elements with font customization
+  - Add sticker elements
+  - Drag & drop positioning
+  - Layout selector (1x2, 1x3, 1x4, 2x2)
+  - Export as PNG and save as new frame
+- **Backup & Export Tab**: Download complete backup as ZIP file containing all data files (`frames.json`, `topics.json`, `settings.json`, `logs.json`, `stats.json`) and frame images from `/public/frames/`.
+- **New API Endpoints**:
+  - `GET /api/admin/stats` - Dashboard statistics
+  - `POST /api/stats/capture` - Record photo capture (public)
+  - `GET /api/admin/logs` - Activity logs with filtering
+  - `DELETE /api/admin/logs` - Clear logs
+  - `GET /api/admin/backup/download` - Download backup ZIP
+  - `GET /api/admin/backup/info` - Backup metadata
+  - `POST /api/admin/builder/save` - Save frame from builder
+
 ### User Frame Selector
 - **Layout Filtering**: Dropdown to filter frames by layout (1x2, 1x3, 1x4, 2x2, or all).
 - **Topic Filtering**: Dropdown to filter frames by topic/category (loaded from API).
