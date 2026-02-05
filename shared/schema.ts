@@ -88,6 +88,14 @@ export interface SiteSettings {
   framePreview: {
     imageUrl: string; // Default preview image for frame display
   };
+  feedbackImages?: {
+    images: Array<{
+      id: string;
+      url: string;
+      caption?: string;
+      createdAt: string;
+    }>;
+  };
 }
 
 // Topic/Category types for organizing frames

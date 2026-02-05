@@ -729,6 +729,19 @@ function SettingsManager({ adminKey }: { adminKey: string }) {
         </CardContent>
       </Card>
 
+      {/* Feedback Images */}
+      <Card className="lg:col-span-2">
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Eye className="w-5 h-5" />
+            Quản Lý Ảnh Feedback
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <FeedbackImageManager adminKey={adminKey} />
+        </CardContent>
+      </Card>
+
       {/* Save Button */}
       <div className="lg:col-span-2">
         <Button
@@ -741,6 +754,165 @@ function SettingsManager({ adminKey }: { adminKey: string }) {
           {saving ? "Đang lưu..." : "Lưu tất cả cài đặt"}
         </Button>
       </div>
+    </div>
+  );
+}
+
+// ============================================
+// Feedback Image Manager Component
+// ============================================
+interface FeedbackImage {
+  id: string;
+  url: string;
+  caption?: string;
+  createdAt: string;
+}
+
+function FeedbackImageManager({ adminKey }: { adminKey: string }) {
+  const [images, setImages] = useState<FeedbackImage[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [uploading, setUploading] = useState(false);
+  const [caption, setCaption] = useState("");
+  const { toast } = useToast();
+
+  useEffect(() => {
+    fetchImages();
+  }, []);
+
+  const fetchImages = async () => {
+    try {
+      const res = await fetch("/api/admin/feedback-images");
+      if (res.ok) {
+        setImages(await res.json());
+      }
+    } catch (error) {
+      console.error("Error fetching feedback images:", error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleUpload = async (file: File) => {
+    if (!file.type.startsWith("image/")) {
+      toast({ title: "Lỗi", description: "Vui lòng chọn file ảnh", variant: "destructive" });
+      return;
+    }
+
+    setUploading(true);
+    const formData = new FormData();
+    formData.append("image", file);
+    formData.append("caption", caption);
+
+    try {
+      const res = await fetch("/api/admin/feedback-images", {
+        method: "POST",
+        headers: { "x-admin-key": adminKey },
+        body: formData,
+      });
+
+      if (res.ok) {
+        const newImage = await res.json();
+        setImages(prev => [newImage, ...prev]);
+        setCaption("");
+        toast({ title: "Đã upload ảnh feedback" });
+      } else {
+        toast({ title: "Lỗi", description: "Không thể upload ảnh", variant: "destructive" });
+      }
+    } catch {
+      toast({ title: "Lỗi", description: "Không thể upload ảnh", variant: "destructive" });
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  const handleDelete = async (id: string) => {
+    if (!confirm("Xóa ảnh feedback này?")) return;
+
+    try {
+      const res = await fetch(`/api/admin/feedback-images/${id}`, {
+        method: "DELETE",
+        headers: { "x-admin-key": adminKey },
+      });
+
+      if (res.ok) {
+        setImages(prev => prev.filter(img => img.id !== id));
+        toast({ title: "Đã xóa ảnh feedback" });
+      }
+    } catch {
+      toast({ title: "Lỗi", description: "Không thể xóa ảnh", variant: "destructive" });
+    }
+  };
+
+  if (loading) {
+    return <p className="text-gray-500 text-center py-4">Đang tải...</p>;
+  }
+
+  return (
+    <div className="space-y-4">
+      {/* Upload Area */}
+      <div className="space-y-3">
+        <div>
+          <Label>Mô tả ảnh (tùy chọn)</Label>
+          <Input
+            value={caption}
+            onChange={(e) => setCaption(e.target.value)}
+            placeholder="Ảnh từ khách hàng @..."
+            className="mt-1"
+            data-testid="input-feedback-caption"
+          />
+        </div>
+        <label className="block cursor-pointer">
+          <div className="border-2 border-dashed border-pink-300 rounded-lg p-4 text-center hover:border-pink-500 hover:bg-pink-50 transition-colors">
+            <Upload className="w-8 h-8 text-pink-400 mx-auto mb-2" />
+            <p className="text-gray-600 font-medium">
+              {uploading ? "Đang upload..." : "Click để upload ảnh feedback"}
+            </p>
+          </div>
+          <input
+            type="file"
+            accept="image/*"
+            className="hidden"
+            disabled={uploading}
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              if (file) handleUpload(file);
+              e.target.value = "";
+            }}
+            data-testid="input-feedback-image"
+          />
+        </label>
+      </div>
+
+      {/* Image Grid */}
+      {images.length === 0 ? (
+        <p className="text-gray-500 text-center py-4">Chưa có ảnh feedback nào</p>
+      ) : (
+        <div className="grid grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-3">
+          {images.map((img) => (
+            <div key={img.id} className="relative group">
+              <div className="aspect-[3/4] rounded-lg overflow-hidden border">
+                <img
+                  src={img.url}
+                  alt={img.caption || "Feedback"}
+                  className="w-full h-full object-cover"
+                />
+              </div>
+              <Button
+                size="icon"
+                variant="outline"
+                className="absolute top-1 right-1 w-6 h-6 bg-white/80 text-red-500 opacity-0 group-hover:opacity-100 transition-opacity"
+                onClick={() => handleDelete(img.id)}
+                data-testid={`button-delete-feedback-${img.id}`}
+              >
+                <Trash2 className="w-3 h-3" />
+              </Button>
+              {img.caption && (
+                <p className="text-xs text-gray-500 mt-1 line-clamp-1">{img.caption}</p>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

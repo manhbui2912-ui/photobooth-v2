@@ -56,6 +56,9 @@ const DEFAULT_SETTINGS: SiteSettings = {
   framePreview: {
     imageUrl: "",
   },
+  feedbackImages: {
+    images: [],
+  },
 };
 
 // Default topics
@@ -578,6 +581,131 @@ router.delete("/preview-image", adminAuth, async (_req: Request, res: Response) 
   } catch (error) {
     console.error("Error deleting preview image:", error);
     res.status(500).json({ error: "Failed to delete preview image" });
+  }
+});
+
+// ============================================
+// FEEDBACK IMAGES MANAGEMENT
+// ============================================
+
+// Configure multer for feedback images
+const feedbackStorage = multer.diskStorage({
+  destination: async (_req, _file, cb) => {
+    const uploadDir = path.join(process.cwd(), "public", "feedback");
+    try {
+      await fs.mkdir(uploadDir, { recursive: true });
+    } catch {
+      // Directory might already exist
+    }
+    cb(null, uploadDir);
+  },
+  filename: (_req, file, cb) => {
+    const uniqueSuffix = `${Date.now()}-${Math.round(Math.random() * 1E9)}`;
+    const ext = path.extname(file.originalname) || ".png";
+    cb(null, `feedback-${uniqueSuffix}${ext}`);
+  },
+});
+
+const uploadFeedback = multer({
+  storage: feedbackStorage,
+  limits: { fileSize: 10 * 1024 * 1024 },
+  fileFilter: (_req, file, cb) => {
+    if (file.mimetype.startsWith("image/")) {
+      cb(null, true);
+    } else {
+      cb(new Error("Only image files are allowed"));
+    }
+  },
+});
+
+// POST /api/admin/feedback-images - Upload feedback image
+router.post("/feedback-images", adminAuth, uploadFeedback.single("image"), async (req: Request, res: Response) => {
+  try {
+    if (!req.file) {
+      return res.status(400).json({ error: "No image file uploaded" });
+    }
+
+    const { caption } = req.body;
+    const settings = await readSettings();
+    
+    if (!settings.feedbackImages) {
+      settings.feedbackImages = { images: [] };
+    }
+
+    const newImage = {
+      id: `feedback-${Date.now()}`,
+      url: `/feedback/${req.file.filename}`,
+      caption: caption || "",
+      createdAt: new Date().toISOString(),
+    };
+
+    settings.feedbackImages.images.unshift(newImage);
+    await writeSettings(settings);
+
+    await addLogEntry({
+      user: "admin",
+      action: "upload",
+      details: `Upload ảnh feedback: ${newImage.id}`,
+    });
+
+    res.status(201).json(newImage);
+  } catch (error) {
+    console.error("Error uploading feedback image:", error);
+    res.status(500).json({ error: "Failed to upload feedback image" });
+  }
+});
+
+// DELETE /api/admin/feedback-images/:id - Delete feedback image
+router.delete("/feedback-images/:id", adminAuth, async (req: Request, res: Response) => {
+  try {
+    const { id } = req.params;
+    const settings = await readSettings();
+    
+    if (!settings.feedbackImages?.images) {
+      return res.status(404).json({ error: "Image not found" });
+    }
+
+    const imageIndex = settings.feedbackImages.images.findIndex(img => img.id === id);
+    if (imageIndex === -1) {
+      return res.status(404).json({ error: "Image not found" });
+    }
+
+    const image = settings.feedbackImages.images[imageIndex];
+    
+    // Delete file
+    if (image.url) {
+      const filePath = path.join(process.cwd(), "public", image.url);
+      try {
+        await fs.unlink(filePath);
+      } catch {
+        // Ignore if file doesn't exist
+      }
+    }
+
+    settings.feedbackImages.images.splice(imageIndex, 1);
+    await writeSettings(settings);
+
+    await addLogEntry({
+      user: "admin",
+      action: "delete",
+      details: `Xóa ảnh feedback: ${id}`,
+    });
+
+    res.json({ success: true });
+  } catch (error) {
+    console.error("Error deleting feedback image:", error);
+    res.status(500).json({ error: "Failed to delete feedback image" });
+  }
+});
+
+// GET /api/feedback-images - Public endpoint to get feedback images
+router.get("/feedback-images", async (_req: Request, res: Response) => {
+  try {
+    const settings = await readSettings();
+    res.json(settings.feedbackImages?.images || []);
+  } catch (error) {
+    console.error("Error getting feedback images:", error);
+    res.status(500).json({ error: "Failed to get feedback images" });
   }
 });
 
