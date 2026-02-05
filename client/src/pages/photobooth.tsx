@@ -237,7 +237,7 @@ export default function PhotoboothPage() {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-purple-950 via-violet-900 to-fuchsia-900">
+    <div className="min-h-screen">
       {/* Hidden file input */}
       <input
         ref={fileInputRef}
@@ -248,30 +248,12 @@ export default function PhotoboothPage() {
         data-testid="input-file-upload"
       />
 
-      {/* Header */}
-      <header className="border-b border-white/10 bg-black/20 backdrop-blur-sm">
-        <div className="container mx-auto px-4 py-4 flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-pink-500 to-violet-600 flex items-center justify-center">
-              <Camera className="w-5 h-5 text-white" />
-            </div>
-            <div>
-              <h1 className="text-xl font-bold text-white tracking-tight">PhotoBooth</h1>
-              <p className="text-xs text-white/60">Capture Memories</p>
-            </div>
-          </div>
-          <Badge variant="secondary" className="bg-white/10 text-white border-white/20">
-            {photos.length}/{maxPhotos} ảnh
-          </Badge>
-        </div>
-      </header>
-
-      <main className="container mx-auto px-4 py-6">
+      <main className="p-6">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
           {/* Left Panel - Camera & Controls */}
           <div className="lg:col-span-7 space-y-4">
             {/* Camera View */}
-            <Card className="overflow-hidden bg-black/40 border-white/10 backdrop-blur-sm">
+            <Card className="overflow-hidden bg-gray-900 border-pink-200">
               <div className="relative aspect-[4/3]">
                 <CameraView 
                   ref={cameraRef}
@@ -291,7 +273,7 @@ export default function PhotoboothPage() {
                 variant={autoMode ? "default" : "outline"}
                 size="lg"
                 onClick={() => setAutoMode(!autoMode)}
-                className="border-white/20"
+                className={autoMode ? "bg-pink-100 text-pink-700 border-pink-200" : "border-pink-200 text-gray-600"}
                 data-testid="button-auto-mode"
               >
                 <Timer className="w-4 h-4 mr-2" />
@@ -302,7 +284,7 @@ export default function PhotoboothPage() {
                 size="lg"
                 onClick={startCountdown}
                 disabled={!cameraReady || photos.length >= maxPhotos || isCapturing}
-                className="bg-gradient-to-r from-pink-500 to-violet-600 hover:from-pink-600 hover:to-violet-700 text-white px-8 py-6 text-lg font-semibold shadow-lg shadow-purple-500/30"
+                className="bg-gradient-to-r from-pink-500 to-pink-400 hover:from-pink-600 hover:to-pink-500 text-white px-8 py-6 text-lg font-semibold shadow-lg shadow-pink-500/30"
                 data-testid="button-capture"
               >
                 <Camera className="w-5 h-5 mr-2" />
@@ -314,7 +296,7 @@ export default function PhotoboothPage() {
                 size="lg"
                 onClick={() => handleUpload(photos.length)}
                 disabled={photos.length >= maxPhotos}
-                className="border-white/20"
+                className="border-pink-200 text-gray-600"
                 data-testid="button-upload"
               >
                 <Upload className="w-4 h-4 mr-2" />
@@ -324,13 +306,14 @@ export default function PhotoboothPage() {
 
             {/* Countdown Duration */}
             <div className="flex items-center justify-center gap-2">
-              <span className="text-white/60 text-sm">Đếm ngược:</span>
+              <span className="text-gray-500 text-sm">Đếm ngược:</span>
               {[3, 5, 10].map(duration => (
                 <Button
                   key={duration}
                   variant={countdownDuration === duration ? "secondary" : "ghost"}
                   size="sm"
                   onClick={() => setCountdownDuration(duration)}
+                  className={countdownDuration === duration ? "bg-pink-100 text-pink-700" : "text-gray-600"}
                   data-testid={`button-countdown-${duration}`}
                 >
                   {duration}s
@@ -338,22 +321,27 @@ export default function PhotoboothPage() {
               ))}
             </div>
 
-            {/* Settings Tabs */}
+            {/* Filters & Effects Panel - Compact Style */}
+            <Card className="p-4 bg-white/80 backdrop-blur-sm border-pink-100">
+              <FilterSelector 
+                selected={selectedFilter} 
+                onSelect={setSelectedFilter}
+              />
+              <div className="my-4 border-t border-pink-100" />
+              <EffectsSelector 
+                selected={selectedEffects}
+                onToggle={toggleEffect}
+              />
+            </Card>
+
+            {/* Layout & Frames Tabs */}
             <Tabs defaultValue="layout" className="w-full">
-              <TabsList className="w-full bg-black/40 border border-white/10">
-                <TabsTrigger value="layout" className="flex-1 text-white data-[state=active]:bg-white/20" data-testid="tab-layout">
+              <TabsList className="w-full bg-white/80 border border-pink-100">
+                <TabsTrigger value="layout" className="flex-1 text-gray-600 data-[state=active]:bg-pink-100 data-[state=active]:text-pink-700" data-testid="tab-layout">
                   <Grid className="w-4 h-4 mr-2" />
                   Layout
                 </TabsTrigger>
-                <TabsTrigger value="filters" className="flex-1 text-white data-[state=active]:bg-white/20" data-testid="tab-filters">
-                  <Image className="w-4 h-4 mr-2" />
-                  Bộ lọc
-                </TabsTrigger>
-                <TabsTrigger value="effects" className="flex-1 text-white data-[state=active]:bg-white/20" data-testid="tab-effects">
-                  <Sparkles className="w-4 h-4 mr-2" />
-                  Hiệu ứng
-                </TabsTrigger>
-                <TabsTrigger value="frames" className="flex-1 text-white data-[state=active]:bg-white/20" data-testid="tab-frames">
+                <TabsTrigger value="frames" className="flex-1 text-gray-600 data-[state=active]:bg-pink-100 data-[state=active]:text-pink-700" data-testid="tab-frames">
                   <Image className="w-4 h-4 mr-2" />
                   Khung
                 </TabsTrigger>
@@ -370,20 +358,6 @@ export default function PhotoboothPage() {
                       setPhotos(photos.slice(0, newLayout.photoCount));
                     }
                   }}
-                />
-              </TabsContent>
-
-              <TabsContent value="filters" className="mt-4">
-                <FilterSelector 
-                  selected={selectedFilter} 
-                  onSelect={setSelectedFilter}
-                />
-              </TabsContent>
-
-              <TabsContent value="effects" className="mt-4">
-                <EffectsSelector 
-                  selected={selectedEffects}
-                  onToggle={toggleEffect}
                 />
               </TabsContent>
 
@@ -421,15 +395,16 @@ export default function PhotoboothPage() {
 
           {/* Right Panel - Photo Strip Preview */}
           <div className="lg:col-span-5 space-y-4">
-            <Card className="p-6 bg-black/40 border-white/10 backdrop-blur-sm">
+            <Card className="p-6 bg-white/80 backdrop-blur-sm border-pink-100">
               <div className="flex items-center justify-between mb-4">
-                <h2 className="text-lg font-semibold text-white">Ảnh Strip</h2>
+                <h2 className="text-lg font-semibold text-gray-800">Ảnh Strip ({photos.length}/{maxPhotos})</h2>
                 <div className="flex gap-2 flex-wrap">
                   <Button
                     variant="ghost"
                     size="sm"
                     onClick={handleRetake}
                     disabled={photos.length === 0}
+                    className="text-gray-600"
                     data-testid="button-retake"
                   >
                     <RotateCcw className="w-4 h-4 mr-1" />
@@ -440,7 +415,7 @@ export default function PhotoboothPage() {
                       size="sm"
                       variant="outline"
                       onClick={() => setShowFramePicker(true)}
-                      className="border-pink-400 text-pink-300"
+                      className="border-pink-400 text-pink-600"
                       data-testid="button-choose-frame"
                     >
                       <Image className="w-4 h-4 mr-1" />
@@ -451,7 +426,7 @@ export default function PhotoboothPage() {
                     size="sm"
                     onClick={handleDownload}
                     disabled={photos.length === 0 || isDownloading}
-                    className="bg-gradient-to-r from-pink-500 to-violet-600"
+                    className="bg-gradient-to-r from-pink-500 to-pink-400"
                     data-testid="button-download"
                   >
                     {isDownloading ? (
@@ -483,9 +458,9 @@ export default function PhotoboothPage() {
             </Card>
 
             {/* Tips */}
-            <Card className="p-4 bg-gradient-to-r from-pink-500/10 to-violet-600/10 border-white/10">
-              <h3 className="text-sm font-medium text-white mb-2">Mẹo chụp đẹp</h3>
-              <ul className="text-xs text-white/60 space-y-1">
+            <Card className="p-4 bg-gradient-to-r from-pink-100 to-pink-50 border-pink-200">
+              <h3 className="text-sm font-medium text-gray-700 mb-2">Mẹo chụp đẹp</h3>
+              <ul className="text-xs text-gray-500 space-y-1">
                 <li>• Đảm bảo ánh sáng tốt, tránh ngược sáng</li>
                 <li>• Giữ camera ổn định khi chụp</li>
                 <li>• Thử các filter và hiệu ứng khác nhau</li>

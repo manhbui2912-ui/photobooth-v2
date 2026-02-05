@@ -9,17 +9,17 @@ interface LayoutSelectorProps {
 export default function LayoutSelector({ selected, onSelect }: LayoutSelectorProps) {
   return (
     <div className="space-y-3">
-      <h3 className="text-sm font-medium text-white/80">Số ảnh</h3>
+      <h3 className="text-sm font-medium text-gray-700">Chọn Layout</h3>
       <div className="grid grid-cols-4 gap-2">
         {layouts.map((layout) => (
           <button
             key={layout.id}
             onClick={() => onSelect(layout.id)}
             className={cn(
-              "flex flex-col items-center p-3 rounded-lg border-2 transition-all",
+              "flex flex-col items-center p-3 rounded-xl border-2 transition-all bg-white",
               selected === layout.id
-                ? "border-pink-500 bg-pink-500/20"
-                : "border-white/10 bg-white/5 hover-elevate"
+                ? "border-pink-400 bg-pink-50"
+                : "border-gray-200 hover:border-pink-200"
             )}
             data-testid={`button-layout-${layout.id}`}
           >
@@ -32,7 +32,7 @@ export default function LayoutSelector({ selected, onSelect }: LayoutSelectorPro
                     key={i}
                     className={cn(
                       "flex-1 rounded-sm",
-                      selected === layout.id ? "bg-pink-400" : "bg-white/40"
+                      selected === layout.id ? "bg-pink-400" : "bg-gray-300"
                     )}
                   />
                 ))
@@ -44,14 +44,19 @@ export default function LayoutSelector({ selected, onSelect }: LayoutSelectorPro
                       key={i}
                       className={cn(
                         "rounded-sm",
-                        selected === layout.id ? "bg-pink-400" : "bg-white/40"
+                        selected === layout.id ? "bg-pink-400" : "bg-gray-300"
                       )}
                     />
                   ))}
                 </div>
               )}
             </div>
-            <span className="text-xs text-white/80">{layout.name}</span>
+            <span className={cn(
+              "text-xs font-medium",
+              selected === layout.id ? "text-pink-600" : "text-gray-600"
+            )}>
+              {layout.name}
+            </span>
           </button>
         ))}
       </div>
