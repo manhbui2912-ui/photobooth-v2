@@ -1,8 +1,8 @@
-import { type User, type InsertUser, type PhotoSession, type InsertPhotoSession } from "@shared/schema";
-import { randomUUID } from "crypto";
-
-// modify the interface with any CRUD methods
-// you might need
+import { users, type User, type InsertUser, photoSessions, type PhotoSession, type InsertPhotoSession, customFrames, type CustomFrame, type InsertCustomFrame } from "@shared/schema";
+import { drizzle } from "drizzle-orm/node-postgres";
+import pg from "pg";
+const { Pool } = pg;
+import { eq, desc } from "drizzle-orm";
 
 export interface IStorage {
   getUser(id: string): Promise<User | undefined>;
@@ -13,60 +13,58 @@ export interface IStorage {
   createPhotoSession(session: InsertPhotoSession): Promise<PhotoSession>;
   getPhotoSession(id: string): Promise<PhotoSession | undefined>;
   getRecentSessions(limit: number): Promise<PhotoSession[]>;
+
+  // Custom frames methods
+  createCustomFrame(frame: InsertCustomFrame): Promise<CustomFrame>;
+  getCustomFrames(): Promise<CustomFrame[]>;
 }
 
-export class MemStorage implements IStorage {
-  private users: Map<string, User>;
-  private photoSessions: Map<string, PhotoSession>;
+export class DatabaseStorage implements IStorage {
+  private pool: pg.Pool;
+  private db: any;
 
   constructor() {
-    this.users = new Map();
-    this.photoSessions = new Map();
+    this.pool = new Pool({ connectionString: process.env.DATABASE_URL });
+    this.db = drizzle(this.pool);
   }
 
   async getUser(id: string): Promise<User | undefined> {
-    return this.users.get(id);
+    const [user] = await this.db.select().from(users).where(eq(users.id, id));
+    return user;
   }
 
   async getUserByUsername(username: string): Promise<User | undefined> {
-    return Array.from(this.users.values()).find(
-      (user) => user.username === username,
-    );
+    const [user] = await this.db.select().from(users).where(eq(users.username, username));
+    return user;
   }
 
   async createUser(insertUser: InsertUser): Promise<User> {
-    const id = randomUUID();
-    const user: User = { ...insertUser, id };
-    this.users.set(id, user);
+    const [user] = await this.db.insert(users).values(insertUser).returning();
     return user;
   }
 
   async createPhotoSession(insertSession: InsertPhotoSession): Promise<PhotoSession> {
-    const id = randomUUID();
-    const photos = (insertSession.photos as string[] | undefined) ?? [];
-    const effectsList = (insertSession.effects as string[] | undefined) ?? [];
-    const session: PhotoSession = {
-      id,
-      photos,
-      filter: insertSession.filter ?? "normal",
-      effects: effectsList,
-      frame: insertSession.frame ?? "classic",
-      createdAt: new Date(),
-    };
-    this.photoSessions.set(id, session);
+    const [session] = await this.db.insert(photoSessions).values(insertSession).returning();
     return session;
   }
 
   async getPhotoSession(id: string): Promise<PhotoSession | undefined> {
-    return this.photoSessions.get(id);
+    const [session] = await this.db.select().from(photoSessions).where(eq(photoSessions.id, id));
+    return session;
   }
 
   async getRecentSessions(limit: number): Promise<PhotoSession[]> {
-    const sessions = Array.from(this.photoSessions.values());
-    return sessions
-      .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
-      .slice(0, limit);
+    return await this.db.select().from(photoSessions).orderBy(desc(photoSessions.createdAt)).limit(limit);
+  }
+
+  async createCustomFrame(frame: InsertCustomFrame): Promise<CustomFrame> {
+    const [newFrame] = await this.db.insert(customFrames).values(frame).returning();
+    return newFrame;
+  }
+
+  async getCustomFrames(): Promise<CustomFrame[]> {
+    return await this.db.select().from(customFrames).orderBy(desc(customFrames.createdAt));
   }
 }
 
-export const storage = new MemStorage();
+export const storage = new DatabaseStorage();
